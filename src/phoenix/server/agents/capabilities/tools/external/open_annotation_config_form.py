@@ -17,13 +17,25 @@ NAME = "open_annotation_config_form"
 DESCRIPTION = (
     "Open the annotation-config form on the current project page without navigating "
     "away. Use this when a project is focused and the user wants to define a new "
-    "annotation config (categorical, continuous, or freeform) for labeling spans. "
-    "This opens the existing create form; it does not persist or create a config."
+    "annotation config (categorical, continuous, or freeform) for labeling spans, or "
+    "to edit an existing one. Omit `annotationConfigId` to open the create form; pass "
+    "an existing config's node id to open it for editing. Resolve a config's node id "
+    "from the project's annotation configs (e.g. the project-annotation-configs "
+    "recipe). This only opens the form; it does not persist, create, or update a "
+    "config."
 )
 
 PARAMETERS: dict[str, Any] = {
     "type": "object",
-    "properties": {},
+    "properties": {
+        "annotationConfigId": {
+            "type": "string",
+            "description": (
+                "Relay node id of an existing annotation config to open for editing. "
+                "Omit to open the create form instead."
+            ),
+        },
+    },
     "additionalProperties": False,
 }
 
