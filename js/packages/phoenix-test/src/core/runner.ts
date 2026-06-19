@@ -98,11 +98,11 @@ export function declareDescribe(
 }
 
 /** Drive a `test(name, params, fn)` invocation. */
-export function declareTest<I extends KVMap, E extends KVMap>(
+export function declareTest<Input extends KVMap, Expected extends KVMap>(
   hooks: RunnerHooks,
   name: string,
-  params: PhoenixTestParams<I, E>,
-  fn: PhoenixTestFn<I, E>,
+  params: PhoenixTestParams<Input, Expected>,
+  fn: PhoenixTestFn<Input, Expected>,
   variant: TestVariant = "default",
   timeout?: number
 ): void {
@@ -149,7 +149,7 @@ export function declareTest<I extends KVMap, E extends KVMap>(
           suite,
           uniqueName,
           async () => {
-            const args: PhoenixTestArgs<I, E> = {
+            const args: PhoenixTestArgs<Input, Expected> = {
               input: params.input,
               expected: params.expected,
               metadata: params.metadata,

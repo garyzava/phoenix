@@ -14,15 +14,15 @@ export type KVMap = Record<string, unknown>;
  * `expected` on `EvaluatorParams`.
  */
 export interface PhoenixTestParams<
-  I extends KVMap = KVMap,
-  E extends KVMap = KVMap,
+  Input extends KVMap = KVMap,
+  Expected extends KVMap = KVMap,
 > {
   /** Optional stable example id; used to upsert dataset examples between runs. */
   id?: string;
   /** Input for the example. Required. */
-  input: I;
+  input: Input;
   /** Reference (expected) output for the example. Optional. */
-  expected?: E;
+  expected?: Expected;
   /** Additional metadata stored on the dataset example and run. */
   metadata?: KVMap;
   /** Per-test config (tags + metadata recorded on the run). */
@@ -49,11 +49,11 @@ export interface PhoenixSuiteConfig {
 
 /** Arguments passed to a `test()` body. */
 export interface PhoenixTestArgs<
-  I extends KVMap = KVMap,
-  E extends KVMap = KVMap,
+  Input extends KVMap = KVMap,
+  Expected extends KVMap = KVMap,
 > {
-  input: I;
-  expected?: E;
+  input: Input;
+  expected?: Expected;
   metadata?: KVMap;
 }
 
@@ -78,17 +78,18 @@ export interface Annotation {
 export type EvaluatorResult = Annotation | (KVMap & { name: string });
 
 /** Test handler signature. */
-export type PhoenixTestFn<I extends KVMap = KVMap, E extends KVMap = KVMap> = (
-  args: PhoenixTestArgs<I, E>
-) => unknown | Promise<unknown>;
+export type PhoenixTestFn<
+  Input extends KVMap = KVMap,
+  Expected extends KVMap = KVMap,
+> = (args: PhoenixTestArgs<Input, Expected>) => unknown | Promise<unknown>;
 
 /** Each-row shape accepted by `test.each(table)(name, fn)`. */
 export type PhoenixTestEachRow<
-  I extends KVMap = KVMap,
-  E extends KVMap = KVMap,
+  Input extends KVMap = KVMap,
+  Expected extends KVMap = KVMap,
 > = {
   id?: string;
-  input: I;
-  expected?: E;
+  input: Input;
+  expected?: Expected;
   metadata?: KVMap;
 } & Record<string, unknown>;

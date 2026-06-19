@@ -83,26 +83,29 @@ describe.skip = (
  * Declare a single Phoenix test case. The `params` argument carries the
  * `input` and `expected` output that become the dataset example.
  */
-export function test<I extends KVMap = KVMap, E extends KVMap = KVMap>(
+export function test<
+  Input extends KVMap = KVMap,
+  Expected extends KVMap = KVMap,
+>(
   name: string,
-  params: PhoenixTestParams<I, E>,
-  fn: PhoenixTestFn<I, E>,
+  params: PhoenixTestParams<Input, Expected>,
+  fn: PhoenixTestFn<Input, Expected>,
   timeout?: number
 ): void {
   declareTest(hooks, name, params, fn, "default", timeout);
 }
-test.only = <I extends KVMap = KVMap, E extends KVMap = KVMap>(
+test.only = <Input extends KVMap = KVMap, Expected extends KVMap = KVMap>(
   name: string,
-  params: PhoenixTestParams<I, E>,
-  fn: PhoenixTestFn<I, E>,
+  params: PhoenixTestParams<Input, Expected>,
+  fn: PhoenixTestFn<Input, Expected>,
   timeout?: number
 ): void => {
   declareTest(hooks, name, params, fn, "only", timeout);
 };
-test.skip = <I extends KVMap = KVMap, E extends KVMap = KVMap>(
+test.skip = <Input extends KVMap = KVMap, Expected extends KVMap = KVMap>(
   name: string,
-  params: PhoenixTestParams<I, E>,
-  fn: PhoenixTestFn<I, E>,
+  params: PhoenixTestParams<Input, Expected>,
+  fn: PhoenixTestFn<Input, Expected>,
   timeout?: number
 ): void => {
   declareTest(hooks, name, params, fn, "skip", timeout);
@@ -112,9 +115,13 @@ test.skip = <I extends KVMap = KVMap, E extends KVMap = KVMap>(
  * Run the same test function across many examples. The returned function
  * accepts a name template and the test body.
  */
-test.each = <I extends KVMap, E extends KVMap>(
-  table: PhoenixTestEachRow<I, E>[]
-): ((name: string, fn: PhoenixTestFn<I, E>, timeout?: number) => void) => {
+test.each = <Input extends KVMap, Expected extends KVMap>(
+  table: PhoenixTestEachRow<Input, Expected>[]
+): ((
+  name: string,
+  fn: PhoenixTestFn<Input, Expected>,
+  timeout?: number
+) => void) => {
   return (name, fn, timeout) => {
     table.forEach((row, i) => {
       const interpolated = interpolateName(name, row, i);

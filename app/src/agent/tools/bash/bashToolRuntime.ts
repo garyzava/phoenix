@@ -88,10 +88,10 @@ async function executeInternalShellCommand(bash: Bash, command: string) {
   }
 }
 
-async function withPolicyDisabled<T>(
+async function withPolicyDisabled<Result>(
   bash: Bash,
   originalMutationMethods: BashToolFilesystemMutationMethods,
-  callback: () => Promise<T>
+  callback: () => Promise<Result>
 ) {
   Object.assign(bash.fs, originalMutationMethods);
 

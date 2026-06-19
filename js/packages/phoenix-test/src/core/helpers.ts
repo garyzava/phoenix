@@ -52,13 +52,13 @@ export function logAnnotation(annotation: Annotation): void {
  * The annotation name defaults to the wrapped function's name, falling
  * back to `"evaluator"`.
  */
-export function wrapEvaluator<P extends KVMap, R>(
-  fn: (params: P) => R | Promise<R>,
+export function wrapEvaluator<EvaluatorParams extends KVMap, EvaluatorResult>(
+  fn: (params: EvaluatorParams) => EvaluatorResult | Promise<EvaluatorResult>,
   options?: { name?: string }
-): (params: P) => Promise<R> {
+): (params: EvaluatorParams) => Promise<EvaluatorResult> {
   const evaluatorName =
     options?.name ?? (fn.name && fn.name !== "" ? fn.name : "evaluator");
-  return async (params: P) => {
+  return async (params: EvaluatorParams) => {
     const run = currentRun();
     if (!run) {
       // outside a test context, just call the function plainly
