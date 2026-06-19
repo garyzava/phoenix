@@ -9,10 +9,6 @@ from _pytest.monkeypatch import MonkeyPatch
 from starlette.datastructures import URL
 
 from phoenix.config import (
-    ENV_PHOENIX_ADMINS,
-    ENV_PHOENIX_ALLOW_EXTERNAL_RESOURCES,
-    ENV_PHOENIX_SQL_DATABASE_SCHEMA,
-    ENV_PHOENIX_SQL_DATABASE_URL,
     AssignableUserRoleName,
     OAuth2ClientConfig,
     ensure_working_dir_if_needed,
@@ -123,8 +119,8 @@ class TestGetEnvDatabaseSchema:
 
     @staticmethod
     def _clear_db_env(monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv(ENV_PHOENIX_SQL_DATABASE_URL, raising=False)
-        monkeypatch.delenv(ENV_PHOENIX_SQL_DATABASE_SCHEMA, raising=False)
+        monkeypatch.delenv("PHOENIX_SQL_DATABASE_URL", raising=False)
+        monkeypatch.delenv("PHOENIX_SQL_DATABASE_SCHEMA", raising=False)
         for key in (
             "PHOENIX_POSTGRES_USER",
             "PHOENIX_POSTGRES_PASSWORD",
@@ -138,28 +134,28 @@ class TestGetEnvDatabaseSchema:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         self._clear_db_env(monkeypatch)
-        monkeypatch.setenv(ENV_PHOENIX_SQL_DATABASE_URL, "sqlite:////tmp/phoenix.db")
-        monkeypatch.setenv(ENV_PHOENIX_SQL_DATABASE_SCHEMA, "custom")
+        monkeypatch.setenv("PHOENIX_SQL_DATABASE_URL", "sqlite:////tmp/phoenix.db")
+        monkeypatch.setenv("PHOENIX_SQL_DATABASE_SCHEMA", "custom")
         assert get_env_database_schema() is None
 
     def test_postgres_unset_schema_returns_none(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self._clear_db_env(monkeypatch)
-        monkeypatch.setenv(ENV_PHOENIX_SQL_DATABASE_URL, self._PG_URL)
-        monkeypatch.delenv(ENV_PHOENIX_SQL_DATABASE_SCHEMA, raising=False)
+        monkeypatch.setenv("PHOENIX_SQL_DATABASE_URL", self._PG_URL)
+        monkeypatch.delenv("PHOENIX_SQL_DATABASE_SCHEMA", raising=False)
         assert get_env_database_schema() is None
 
     def test_postgres_empty_string_schema_returns_none(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         self._clear_db_env(monkeypatch)
-        monkeypatch.setenv(ENV_PHOENIX_SQL_DATABASE_URL, self._PG_URL)
-        monkeypatch.setenv(ENV_PHOENIX_SQL_DATABASE_SCHEMA, "")
+        monkeypatch.setenv("PHOENIX_SQL_DATABASE_URL", self._PG_URL)
+        monkeypatch.setenv("PHOENIX_SQL_DATABASE_SCHEMA", "")
         assert get_env_database_schema() is None
 
     def test_postgres_non_empty_schema_returned(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self._clear_db_env(monkeypatch)
-        monkeypatch.setenv(ENV_PHOENIX_SQL_DATABASE_URL, self._PG_URL)
-        monkeypatch.setenv(ENV_PHOENIX_SQL_DATABASE_SCHEMA, "phoenix_app")
+        monkeypatch.setenv("PHOENIX_SQL_DATABASE_URL", self._PG_URL)
+        monkeypatch.setenv("PHOENIX_SQL_DATABASE_SCHEMA", "phoenix_app")
         assert get_env_database_schema() == "phoenix_app"
 
 
@@ -246,9 +242,9 @@ class TestGetEnvStartupAdmins:
         expected_result: dict[str, str],
     ) -> None:
         if env_value:
-            monkeypatch.setenv(ENV_PHOENIX_ADMINS, env_value)
+            monkeypatch.setenv("PHOENIX_ADMINS", env_value)
         else:
-            monkeypatch.delenv(ENV_PHOENIX_ADMINS, raising=False)
+            monkeypatch.delenv("PHOENIX_ADMINS", raising=False)
         result = get_env_admins()
         assert result == expected_result
 
@@ -312,7 +308,7 @@ class TestGetEnvStartupAdmins:
         env_value: str,
         expected_error_msg: str,
     ) -> None:
-        monkeypatch.setenv(ENV_PHOENIX_ADMINS, env_value)
+        monkeypatch.setenv("PHOENIX_ADMINS", env_value)
         with pytest.raises(ValueError) as e:
             get_env_admins()
         assert expected_error_msg in str(e.value)
@@ -446,7 +442,7 @@ class TestGetEnvPhoenixAdminSecret:
                 monkeypatch.delenv(key, raising=False)
             else:
                 monkeypatch.setenv(key, value)
-        assert str(get_env_phoenix_admin_secret()) == expected_result
+        assert get_env_phoenix_admin_secret().get_secret_value() == expected_result
 
     @pytest.mark.parametrize(
         "env_vars",
@@ -751,8 +747,11 @@ class TestGetEnvAuthSettings:
         result = get_env_auth_settings()
         assert result.enable_auth == expected_result["enable_auth"]
         assert result.disable_basic_auth == expected_result["disable_basic_auth"]
-        assert str(result.phoenix_secret) == expected_result["phoenix_secret"]
-        assert str(result.phoenix_admin_secret) == expected_result["phoenix_admin_secret"]
+        assert result.phoenix_secret.get_secret_value() == expected_result["phoenix_secret"]
+        assert (
+            result.phoenix_admin_secret.get_secret_value()
+            == expected_result["phoenix_admin_secret"]
+        )
 
         # Compare OAuth2 clients
         assert len(result.oauth2_clients) == len(expected_result["oauth2_clients"])
@@ -841,38 +840,33 @@ def test_ensure_working_dir_if_needed_skips_when_no_local_storage(
     mkdir_spy.assert_not_called()
 
 
-def test_allow_external_resources_env_var_exists() -> None:
-    """Test that the ENV_PHOENIX_ALLOW_EXTERNAL_RESOURCES constant is properly defined."""
-    assert ENV_PHOENIX_ALLOW_EXTERNAL_RESOURCES == "PHOENIX_ALLOW_EXTERNAL_RESOURCES"
-
-
 def test_allow_external_resources_env_parsing(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that the environment variable parsing logic works correctly."""
     import os
 
     # Test default (env var not set) - should be True
-    monkeypatch.delenv(ENV_PHOENIX_ALLOW_EXTERNAL_RESOURCES, raising=False)
-    assert os.getenv(ENV_PHOENIX_ALLOW_EXTERNAL_RESOURCES, "True").lower() == "true"
+    monkeypatch.delenv("PHOENIX_ALLOW_EXTERNAL_RESOURCES", raising=False)
+    assert os.getenv("PHOENIX_ALLOW_EXTERNAL_RESOURCES", "True").lower() == "true"
 
     # Test explicit True
-    monkeypatch.setenv(ENV_PHOENIX_ALLOW_EXTERNAL_RESOURCES, "True")
-    assert os.getenv(ENV_PHOENIX_ALLOW_EXTERNAL_RESOURCES, "True").lower() == "true"
+    monkeypatch.setenv("PHOENIX_ALLOW_EXTERNAL_RESOURCES", "True")
+    assert os.getenv("PHOENIX_ALLOW_EXTERNAL_RESOURCES", "True").lower() == "true"
 
     # Test explicit true (lowercase)
-    monkeypatch.setenv(ENV_PHOENIX_ALLOW_EXTERNAL_RESOURCES, "true")
-    assert os.getenv(ENV_PHOENIX_ALLOW_EXTERNAL_RESOURCES, "True").lower() == "true"
+    monkeypatch.setenv("PHOENIX_ALLOW_EXTERNAL_RESOURCES", "true")
+    assert os.getenv("PHOENIX_ALLOW_EXTERNAL_RESOURCES", "True").lower() == "true"
 
     # Test explicit False
-    monkeypatch.setenv(ENV_PHOENIX_ALLOW_EXTERNAL_RESOURCES, "False")
-    assert os.getenv(ENV_PHOENIX_ALLOW_EXTERNAL_RESOURCES, "True").lower() == "false"
+    monkeypatch.setenv("PHOENIX_ALLOW_EXTERNAL_RESOURCES", "False")
+    assert os.getenv("PHOENIX_ALLOW_EXTERNAL_RESOURCES", "True").lower() == "false"
 
     # Test explicit false (lowercase)
-    monkeypatch.setenv(ENV_PHOENIX_ALLOW_EXTERNAL_RESOURCES, "false")
-    assert os.getenv(ENV_PHOENIX_ALLOW_EXTERNAL_RESOURCES, "True").lower() == "false"
+    monkeypatch.setenv("PHOENIX_ALLOW_EXTERNAL_RESOURCES", "false")
+    assert os.getenv("PHOENIX_ALLOW_EXTERNAL_RESOURCES", "True").lower() == "false"
 
     # Test invalid value - should be false (not "true")
-    monkeypatch.setenv(ENV_PHOENIX_ALLOW_EXTERNAL_RESOURCES, "invalid")
-    assert os.getenv(ENV_PHOENIX_ALLOW_EXTERNAL_RESOURCES, "True").lower() != "true"
+    monkeypatch.setenv("PHOENIX_ALLOW_EXTERNAL_RESOURCES", "invalid")
+    assert os.getenv("PHOENIX_ALLOW_EXTERNAL_RESOURCES", "True").lower() != "true"
 
 
 class TestOAuth2ClientConfigFromEnv:
@@ -2227,6 +2221,123 @@ class TestValidateEnvAllowedProviders:
 
         with pytest.raises(ValueError, match="INVALID_PROVIDER"):
             validate_env_allowed_providers()
+
+
+class TestGetEnvAllowedSandboxProviders:
+    def test_unset_returns_all_known_kinds(self, monkeypatch: MonkeyPatch) -> None:
+        monkeypatch.delenv("PHOENIX_ALLOWED_SANDBOX_PROVIDERS", raising=False)
+        from phoenix.config import get_env_allowed_sandbox_providers
+        from phoenix.server.sandbox.types import SANDBOX_BACKEND_TYPES
+
+        assert get_env_allowed_sandbox_providers() == SANDBOX_BACKEND_TYPES
+
+    def test_none_returns_empty_set(self, monkeypatch: MonkeyPatch) -> None:
+        monkeypatch.setenv("PHOENIX_ALLOWED_SANDBOX_PROVIDERS", "NONE")
+        from phoenix.config import get_env_allowed_sandbox_providers
+
+        assert get_env_allowed_sandbox_providers() == frozenset()
+
+    def test_basic_parsing(self, monkeypatch: MonkeyPatch) -> None:
+        monkeypatch.setenv("PHOENIX_ALLOWED_SANDBOX_PROVIDERS", "WASM,DENO")
+        from phoenix.config import get_env_allowed_sandbox_providers
+
+        assert get_env_allowed_sandbox_providers() == frozenset({"WASM", "DENO"})
+
+    def test_case_insensitive(self, monkeypatch: MonkeyPatch) -> None:
+        monkeypatch.setenv("PHOENIX_ALLOWED_SANDBOX_PROVIDERS", "vercel,Wasm")
+        from phoenix.config import get_env_allowed_sandbox_providers
+
+        assert get_env_allowed_sandbox_providers() == frozenset({"VERCEL", "WASM"})
+
+    def test_whitespace_handling(self, monkeypatch: MonkeyPatch) -> None:
+        monkeypatch.setenv("PHOENIX_ALLOWED_SANDBOX_PROVIDERS", " WASM , DENO ")
+        from phoenix.config import get_env_allowed_sandbox_providers
+
+        assert get_env_allowed_sandbox_providers() == frozenset({"WASM", "DENO"})
+
+    def test_empty_entries_ignored(self, monkeypatch: MonkeyPatch) -> None:
+        monkeypatch.setenv("PHOENIX_ALLOWED_SANDBOX_PROVIDERS", "WASM,,DENO,")
+        from phoenix.config import get_env_allowed_sandbox_providers
+
+        assert get_env_allowed_sandbox_providers() == frozenset({"WASM", "DENO"})
+
+
+class TestValidateEnvAllowedSandboxProviders:
+    def test_unset_does_not_raise(self, monkeypatch: MonkeyPatch) -> None:
+        monkeypatch.delenv("PHOENIX_ALLOWED_SANDBOX_PROVIDERS", raising=False)
+        from phoenix.config import validate_env_allowed_sandbox_providers
+
+        validate_env_allowed_sandbox_providers()
+
+    def test_none_does_not_raise(self, monkeypatch: MonkeyPatch) -> None:
+        monkeypatch.setenv("PHOENIX_ALLOWED_SANDBOX_PROVIDERS", "NONE")
+        from phoenix.config import validate_env_allowed_sandbox_providers
+
+        validate_env_allowed_sandbox_providers()
+
+    def test_valid_kinds_do_not_raise(self, monkeypatch: MonkeyPatch) -> None:
+        monkeypatch.setenv("PHOENIX_ALLOWED_SANDBOX_PROVIDERS", "WASM,VERCEL,DENO")
+        from phoenix.config import validate_env_allowed_sandbox_providers
+
+        validate_env_allowed_sandbox_providers()
+
+    def test_invalid_kind_raises(self, monkeypatch: MonkeyPatch) -> None:
+        monkeypatch.setenv("PHOENIX_ALLOWED_SANDBOX_PROVIDERS", "WASM,VERCLE")
+        from phoenix.config import validate_env_allowed_sandbox_providers
+
+        with pytest.raises(ValueError, match="VERCLE"):
+            validate_env_allowed_sandbox_providers()
+
+    def test_legacy_per_language_key_rejected(self, monkeypatch: MonkeyPatch) -> None:
+        # Allowlist operates on provider kinds, not the old per-language keys —
+        # listing VERCEL_PYTHON instead of VERCEL is wrong-shape input.
+        monkeypatch.setenv("PHOENIX_ALLOWED_SANDBOX_PROVIDERS", "VERCEL_PYTHON")
+        from phoenix.config import validate_env_allowed_sandbox_providers
+
+        with pytest.raises(ValueError, match="VERCEL_PYTHON"):
+            validate_env_allowed_sandbox_providers()
+
+
+class TestValidateEnvWasmBinaryPath:
+    def test_unset_does_not_raise(self, monkeypatch: MonkeyPatch) -> None:
+        monkeypatch.delenv("PHOENIX_WASM_BINARY_PATH", raising=False)
+        from phoenix.config import validate_env_wasm_binary_path
+
+        validate_env_wasm_binary_path()
+
+    def test_set_to_existing_file_does_not_raise(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        binary = tmp_path / "python-3.12.0.wasm"
+        binary.write_bytes(b"fake wasm")
+        monkeypatch.setenv("PHOENIX_WASM_BINARY_PATH", str(binary))
+        from phoenix.config import validate_env_wasm_binary_path
+
+        validate_env_wasm_binary_path()
+
+    def test_set_to_missing_file_raises(self, tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+        missing = tmp_path / "does-not-exist.wasm"
+        monkeypatch.setenv("PHOENIX_WASM_BINARY_PATH", str(missing))
+        from phoenix.config import validate_env_wasm_binary_path
+
+        with pytest.raises(ValueError, match="PHOENIX_WASM_BINARY_PATH"):
+            validate_env_wasm_binary_path()
+
+    def test_set_to_directory_raises(self, tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+        monkeypatch.setenv("PHOENIX_WASM_BINARY_PATH", str(tmp_path))
+        from phoenix.config import validate_env_wasm_binary_path
+
+        with pytest.raises(ValueError, match="PHOENIX_WASM_BINARY_PATH"):
+            validate_env_wasm_binary_path()
+
+    def test_set_to_empty_file_raises(self, tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+        empty = tmp_path / "empty.wasm"
+        empty.touch()
+        monkeypatch.setenv("PHOENIX_WASM_BINARY_PATH", str(empty))
+        from phoenix.config import validate_env_wasm_binary_path
+
+        with pytest.raises(ValueError, match="empty"):
+            validate_env_wasm_binary_path()
 
 
 class TestPostgresConnectionStringManagedIdentity:

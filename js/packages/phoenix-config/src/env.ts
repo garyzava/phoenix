@@ -66,6 +66,127 @@ export const ENV_PHOENIX_LOG_LEVEL = "PHOENIX_LOG_LEVEL";
 export const ENV_PHOENIX_PROJECT = "PHOENIX_PROJECT";
 
 /**
+ * Environment variable name for dry-running Phoenix eval tests.
+ * When set to a truthy flag value, test suites run locally without syncing
+ * datasets, experiments, runs, or annotations to Phoenix.
+ * @example
+ * process.env[ENV_PHOENIX_TEST_DRY_RUN] = "true";
+ */
+export const ENV_PHOENIX_TEST_DRY_RUN = "PHOENIX_TEST_DRY_RUN";
+
+/**
+ * Environment variable name for the default repetition count used by Phoenix
+ * eval tests.
+ * @example
+ * process.env[ENV_PHOENIX_TEST_REPETITIONS] = "3";
+ */
+export const ENV_PHOENIX_TEST_REPETITIONS = "PHOENIX_TEST_REPETITIONS";
+
+/**
+ * Environment variable name for Phoenix test reporter mode.
+ * @example
+ * process.env[ENV_PHOENIX_TEST_REPORTER] = "verbose";
+ */
+export const ENV_PHOENIX_TEST_REPORTER = "PHOENIX_TEST_REPORTER";
+
+/**
+ * Environment variable name for enabling verbose Phoenix test reporter output.
+ * @example
+ * process.env[ENV_PHOENIX_TEST_VERBOSE] = "1";
+ */
+export const ENV_PHOENIX_TEST_VERBOSE = "PHOENIX_TEST_VERBOSE";
+
+/**
+ * Environment variable name for limiting Phoenix test reporter rows.
+ * @example
+ * process.env[ENV_PHOENIX_TEST_REPORTER_MAX_ROWS] = "25";
+ */
+export const ENV_PHOENIX_TEST_REPORTER_MAX_ROWS =
+  "PHOENIX_TEST_REPORTER_MAX_ROWS";
+
+/**
+ * Environment variable name for forcing Phoenix test reporter color.
+ * @example
+ * process.env[ENV_PHOENIX_TEST_COLOR] = "true";
+ */
+export const ENV_PHOENIX_TEST_COLOR = "PHOENIX_TEST_COLOR";
+
+/**
+ * Environment variable name for the Phoenix test summary artifact directory.
+ * @example
+ * process.env[ENV_PHOENIX_TEST_REPORT_DIR] = "/tmp/phoenix-test-reports";
+ */
+export const ENV_PHOENIX_TEST_REPORT_DIR = "PHOENIX_TEST_REPORT_DIR";
+
+/**
+ * Environment variable name for Phoenix experiment environment metadata.
+ * @example
+ * process.env[ENV_PHOENIX_ENVIRONMENT] = "staging";
+ */
+export const ENV_PHOENIX_ENVIRONMENT = "PHOENIX_ENVIRONMENT";
+
+/**
+ * Environment variable name for allowing dangerous Phoenix CLI delete commands.
+ * @example
+ * process.env[ENV_PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES] = "true";
+ */
+export const ENV_PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES =
+  "PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES";
+
+/**
+ * Environment variable name for the preferred editor used by Phoenix CLI
+ * interactive edit commands.
+ * @example
+ * process.env[ENV_PHOENIX_EDITOR] = "code --wait";
+ */
+export const ENV_PHOENIX_EDITOR = "PHOENIX_EDITOR";
+
+/**
+ * Generic environment variable name used as a fallback for experiment
+ * environment metadata.
+ * @example
+ * process.env[ENV_ENVIRONMENT] = "staging";
+ */
+export const ENV_ENVIRONMENT = "ENVIRONMENT";
+
+/**
+ * Node.js environment variable name used as a fallback for experiment
+ * environment metadata.
+ * @example
+ * process.env[ENV_NODE_ENV] = "test";
+ */
+export const ENV_NODE_ENV = "NODE_ENV";
+
+/**
+ * Generic editor environment variable name used as a fallback by Phoenix CLI
+ * interactive edit commands.
+ * @example
+ * process.env[ENV_EDITOR] = "vi";
+ */
+export const ENV_EDITOR = "EDITOR";
+
+const TRUTHY_FLAG_VALUES = new Set(["true", "1", "on", "yes"]);
+const FALSY_FLAG_VALUES = new Set(["false", "0", "off", "no"]);
+
+/**
+ * Returns true when a string environment flag is enabled.
+ *
+ * Accepted truthy values are case-insensitive: "true", "1", "on", and "yes".
+ */
+export function isTruthyFlag(value: string | undefined): boolean {
+  return TRUTHY_FLAG_VALUES.has((value ?? "").toLowerCase());
+}
+
+/**
+ * Returns true when a string environment flag is disabled.
+ *
+ * Accepted falsy values are case-insensitive: "false", "0", "off", and "no".
+ */
+export function isFalsyFlag(value: string | undefined): boolean {
+  return FALSY_FLAG_VALUES.has((value ?? "").toLowerCase());
+}
+
+/**
  * Retrieves an integer value from an environment variable.
  *
  * @param envKey - The name of the environment variable to read
@@ -149,7 +270,9 @@ export function getHeadersFromEnvironment(envKey: string) {
  * //   PHOENIX_HOST: "http://localhost:6006",
  * //   PHOENIX_CLIENT_HEADERS: { "X-Custom": "header" },
  * //   PHOENIX_COLLECTOR_ENDPOINT: "http://localhost:6006",
- * //   PHOENIX_API_KEY: "api-key"
+ * //   PHOENIX_API_KEY: "api-key",
+ * //   PHOENIX_LOG_LEVEL: "info",
+ * //   PHOENIX_PROJECT: "my-project"
  * // }
  */
 export function getEnvironmentConfig() {
@@ -165,6 +288,7 @@ export function getEnvironmentConfig() {
     ),
     [ENV_PHOENIX_API_KEY]: getStrFromEnvironment(ENV_PHOENIX_API_KEY),
     [ENV_PHOENIX_LOG_LEVEL]: getStrFromEnvironment(ENV_PHOENIX_LOG_LEVEL),
+    [ENV_PHOENIX_PROJECT]: getStrFromEnvironment(ENV_PHOENIX_PROJECT),
   };
 }
 

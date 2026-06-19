@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<34f653fb4eae908a5000f3e5a49cac71>>
+ * @generated SignedSource<<c61ec8deeac47d7bc21fc91199f8c28d>>
  * @lightSyntaxTransform
  * @nogrep
  */
@@ -21,6 +21,7 @@ export type SessionDetailsTraceList_traces$data = {
         readonly rootSpan: {
           readonly attributes: string;
           readonly cumulativeTokenCountTotal: number | null;
+          readonly endTime: string | null;
           readonly id: string;
           readonly input: {
             readonly mimeType: MimeType;
@@ -46,6 +47,7 @@ export type SessionDetailsTraceList_traces$data = {
               };
             };
             readonly id: string;
+            readonly " $fragmentSpreads": FragmentRefs<"TraceAnnotationSummaryGroup" | "TraceFeedbackActionToolbar_trace">;
           };
           readonly " $fragmentSpreads": FragmentRefs<"AnnotationSummaryGroup">;
         } | null;
@@ -197,6 +199,16 @@ return {
                       "selections": [
                         (v1/*: any*/),
                         {
+                          "args": null,
+                          "kind": "FragmentSpread",
+                          "name": "TraceAnnotationSummaryGroup"
+                        },
+                        {
+                          "args": null,
+                          "kind": "FragmentSpread",
+                          "name": "TraceFeedbackActionToolbar_trace"
+                        },
+                        {
                           "alias": null,
                           "args": null,
                           "concreteType": "SpanCostSummary",
@@ -300,6 +312,13 @@ return {
                       "alias": null,
                       "args": null,
                       "kind": "ScalarField",
+                      "name": "endTime",
+                      "storageKey": null
+                    },
+                    {
+                      "alias": null,
+                      "args": null,
+                      "kind": "ScalarField",
                       "name": "spanId",
                       "storageKey": null
                     },
@@ -377,6 +396,6 @@ return {
 };
 })();
 
-(node as any).hash = "78d860d4c19b7111632899f55e7da5fc";
+(node as any).hash = "f4fcbc5d46909736db5a9388eabe7617";
 
 export default node;

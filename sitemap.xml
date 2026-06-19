@@ -57,6 +57,10 @@
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
+    <loc>https://arize.com/docs/phoenix/pxi</loc>
+    <lastmod>2026-05-28T01:36:38+00:00</lastmod>
+  </url>
+  <url>
     <loc>https://arize.com/docs/phoenix/tracing/tutorial</loc>
     <lastmod>2026-02-08T18:56:43+00:00</lastmod>
   </url>
@@ -241,6 +245,10 @@
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
+    <loc>https://arize.com/docs/phoenix/evaluation/how-to-evals/code-evaluator-output-shapes</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
     <loc>https://arize.com/docs/phoenix/evaluation/how-to-evals/batch-evaluations</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
@@ -331,6 +339,38 @@
   <url>
     <loc>https://arize.com/docs/phoenix/evaluation/server-evals/llm-evaluators</loc>
     <lastmod>2026-02-20T20:30:31+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/evaluation/server-evals/code-evaluators</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/evaluation/server-evals/code-evaluators/json-distance</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/evaluation/server-evals/code-evaluators/regex-match</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/evaluation/server-evals/code-evaluators/embedding-distance</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/evaluation/server-evals/code-evaluators/scikit-learn</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/evaluation/server-evals/code-evaluators/pairwise</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/evaluation/server-evals/code-evaluators/composite</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/evaluation/server-evals/code-evaluators/llm-jury</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/evaluation/server-evals/input-mapping</loc>
@@ -529,6 +569,34 @@
     <lastmod>2026-02-21T00:26:33+00:00</lastmod>
   </url>
   <url>
+    <loc>https://arize.com/docs/phoenix/settings/sandboxes</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/settings/sandboxes/wasm</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/settings/sandboxes/deno</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/settings/sandboxes/e2b</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/settings/sandboxes/daytona</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/settings/sandboxes/vercel</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/settings/sandboxes/modal</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
     <loc>https://arize.com/docs/phoenix/user-guide</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
@@ -555,6 +623,62 @@
   <url>
     <loc>https://arize.com/docs/phoenix/tracing/concepts-tracing/translating-conventions</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/overview</loc>
+    <lastmod>2026-06-12T00:32:16+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/signals</loc>
+    <lastmod>2026-06-12T00:32:16+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/resource</loc>
+    <lastmod>2026-06-12T00:32:16+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/exporter</loc>
+    <lastmod>2026-06-12T00:32:16+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-processor</loc>
+    <lastmod>2026-06-12T00:32:16+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/tracer-provider</loc>
+    <lastmod>2026-06-12T00:32:16+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/phoenix-otel-helpers</loc>
+    <lastmod>2026-06-12T00:32:16+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/semantic-conventions</loc>
+    <lastmod>2026-06-12T00:32:16+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds</loc>
+    <lastmod>2026-06-12T00:32:16+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/instrumentation-approaches</loc>
+    <lastmod>2026-06-12T00:32:16+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/context-managers</loc>
+    <lastmod>2026-06-12T00:32:16+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/context-propagation</loc>
+    <lastmod>2026-06-12T00:32:16+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/sampling</loc>
+    <lastmod>2026-06-12T00:32:16+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/otel-collector</loc>
+    <lastmod>2026-06-12T00:32:16+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/tracing/concepts-tracing/faqs-tracing</loc>
@@ -705,12 +829,20 @@
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
+    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-go</loc>
+    <lastmod>2026-06-02T15:33:22+00:00</lastmod>
+  </url>
+  <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/google-gen-ai</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/google-gen-ai/google-genai-tracing</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/google-gen-ai/gemini-go-sdk</loc>
+    <lastmod>2026-06-02T15:33:22+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/groq</loc>
@@ -751,6 +883,10 @@
   <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/openai/openai-node-js-sdk</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/integrations/llm-providers/openai/openai-go-sdk</loc>
+    <lastmod>2026-06-02T15:33:22+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/integrations/llm-providers/openrouter</loc>
@@ -803,6 +939,10 @@
   <url>
     <loc>https://arize.com/docs/phoenix/integrations/typescript/mcp/mcp-tracing-typescript</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/integrations/typescript/openai-agents</loc>
+    <lastmod>2026-06-11T17:45:13+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/integrations/typescript/tanstack-ai</loc>
@@ -1057,6 +1197,22 @@
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
+    <loc>https://arize.com/docs/phoenix/integrations/sandboxes/e2b</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/integrations/sandboxes/daytona</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/integrations/sandboxes/vercel</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/integrations/sandboxes/modal</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
     <loc>https://arize.com/docs/phoenix/integrations/evaluation-integrations/cleanlab</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
@@ -1070,34 +1226,6 @@
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/integrations/evaluation-integrations/uqlm</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/vector-databases/mongodb</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/vector-databases/opensearch</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/vector-databases/pinecone</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/vector-databases/qdrant</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/vector-databases/weaviate</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/vector-databases/zilliz-milvus</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/integrations/vector-databases/couchbase</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
@@ -1589,6 +1717,10 @@
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
+    <loc>https://arize.com/docs/phoenix/self-hosting/features/sandbox-runtimes</loc>
+    <lastmod>2026-05-21T22:10:36+00:00</lastmod>
+  </url>
+  <url>
     <loc>https://arize.com/docs/phoenix/self-hosting/upgrade/migrations</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
@@ -1649,10 +1781,6 @@
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
-    <loc>https://arize.com/docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/creating-a-custom-llm-evaluator-with-a-benchmark-dataset</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
     <loc>https://arize.com/docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/aligning-llm-evals-with-human-annotations-typescript</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
@@ -1679,6 +1807,10 @@
   <url>
     <loc>https://arize.com/docs/phoenix/cookbook/tracing/product-recommendation-agent-google-agent-engine-and-langgraph</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/cookbook/tracing/openinference-best-practices</loc>
+    <lastmod>2026-06-12T00:32:16+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/cookbook/tracing/cookbooks</loc>
@@ -1713,12 +1845,20 @@
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
+    <loc>https://arize.com/docs/phoenix/cookbook/evaluation/creating-a-custom-llm-evaluator-with-a-benchmark-dataset</loc>
+    <lastmod>2026-06-12T00:32:16+00:00</lastmod>
+  </url>
+  <url>
     <loc>https://arize.com/docs/phoenix/cookbook/evaluation/openai-agents-sdk-cookbook</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/cookbook/evaluation/evaluate-an-agent</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/cookbook/evaluation/trace-level-evaluation</loc>
+    <lastmod>2026-06-11T04:55:25+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/cookbook/evaluation/evaluate-rag</loc>
@@ -1741,15 +1881,15 @@
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
+    <loc>https://arize.com/docs/phoenix/cookbook/guardrails/jailbreak-and-prompt-injection-defense</loc>
+    <lastmod>2026-06-12T16:31:09+00:00</lastmod>
+  </url>
+  <url>
     <loc>https://arize.com/docs/phoenix/cookbook/datasets-and-experiments/analyzing-customer-review-evals-with-repetition-experiments</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/cookbook/datasets-and-experiments/experiment-with-a-customer-support-agent</loc>
-    <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/cookbook/datasets-and-experiments/model-comparison-for-an-email-text-extraction-service</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
@@ -1771,6 +1911,50 @@
   <url>
     <loc>https://arize.com/docs/phoenix/release-notes</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/release-notes/06-2026/06-11-2026-time-range-and-pxi-slash-commands</loc>
+    <lastmod>2026-06-11T21:46:23+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/release-notes/06-2026/06-10-2026-pxi-agent-update</loc>
+    <lastmod>2026-06-11T21:46:23+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/release-notes/06-2026/06-02-2026-pxi-agent</loc>
+    <lastmod>2026-06-03T18:41:47+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/release-notes/05-2026/05-27-2026-drag-to-zoom</loc>
+    <lastmod>2026-05-27T21:04:26+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/release-notes/05-2026/05-21-2026-code-evaluators</loc>
+    <lastmod>2026-05-27T21:04:26+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/release-notes/05-2026/05-15-2026-otel-semconv-conversion</loc>
+    <lastmod>2026-05-20T23:26:31+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/release-notes/05-2026/05-15-2026-session-feedback-and-atif</loc>
+    <lastmod>2026-05-20T23:26:31+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/release-notes/05-2026/05-13-2026-playground-thinking-controls</loc>
+    <lastmod>2026-05-20T23:26:31+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/release-notes/05-2026/05-13-2026-session-and-annotations</loc>
+    <lastmod>2026-05-14T03:11:52+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/release-notes/05-2026/05-10-2026-playground-preferences</loc>
+    <lastmod>2026-05-14T03:11:52+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/release-notes/05-2026/05-08-2026-otlp-project-header</loc>
+    <lastmod>2026-05-14T03:11:52+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/release-notes/05-2026/05-05-2026-provider-tools</loc>

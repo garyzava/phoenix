@@ -176,7 +176,7 @@ px.describe(
 ## Dry-run mode
 
 To run tests locally without uploading to Phoenix, set
-`PHOENIX_TEST_TRACKING=false` (or omit the standard Phoenix env vars). The
+`PHOENIX_TEST_DRY_RUN=true` (or omit the standard Phoenix env vars). The
 suite runs as ordinary tests, the reporter still prints a local summary,
 and no network calls are made.
 
@@ -202,7 +202,7 @@ sends the bearer token in cleartext.
 | `PHOENIX_HOST` / `PHOENIX_COLLECTOR_ENDPOINT` | Phoenix base URL                     |
 | `PHOENIX_API_KEY`                             | Bearer token for Phoenix             |
 | `PHOENIX_PROJECT_NAME`                        | Override project name for traces     |
-| `PHOENIX_TEST_TRACKING=false`                 | Disable sync to Phoenix for this run |
+| `PHOENIX_TEST_DRY_RUN=true`                   | Disable sync to Phoenix for this run |
 
 `@arizeai/phoenix-test` reuses the same configuration surface as
 `@arizeai/phoenix-client` and `@arizeai/phoenix-otel` — see those READMEs

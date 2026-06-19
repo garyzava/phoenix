@@ -18,11 +18,21 @@ Read the relevant file(s) based on the task:
 | `rules/components.md` | Creating, composing, or refactoring components |
 | `rules/relay.md` | Using Relay |
 | `rules/accessibility.md` | Any interactive element, form, overlay, or semantic markup |
+| `rules/test-ids.md` | Adding or changing `data-testid` attributes for E2E tests |
 | `rules/resize-svg-logo-assets.md` | Adding or updating provider/integration logo icons |
 
 ## Verification
 
 After visual changes, use `agent-browser` to verify the UI looks correct. When modifying a shared component, check its usages across the app.
+
+## Route Metadata
+
+When adding, removing, renaming, or materially changing what a page contains, update the route's `handle.agentRoute` metadata in `app/src/Routes.tsx` if an assistant agent should be able to link users to that destination. Keep metadata small and search-oriented:
+
+- `label`: human page name.
+- `description`: concise page purpose based on what the page now contains, including user phrases PXI might hear when looking for that page.
+
+If a content change makes an existing route easier or harder to find by natural language, adjust `description` in the same change.
 
 ## URL State
 

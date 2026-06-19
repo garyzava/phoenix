@@ -1,7 +1,9 @@
 import {
+  DEFAULT_PHOENIX_BASE_URL,
   ENV_PHOENIX_API_KEY,
   ENV_PHOENIX_CLIENT_HEADERS,
   ENV_PHOENIX_HOST,
+  ENV_PHOENIX_PROJECT,
   getHeadersFromEnvironment,
   getStrFromEnvironment,
 } from "@arizeai/phoenix-config";
@@ -17,7 +19,7 @@ import {
 /**
  * Default Phoenix endpoint used when PHOENIX_HOST is not set.
  */
-export const DEFAULT_PHOENIX_ENDPOINT = "http://localhost:6006";
+export const DEFAULT_PHOENIX_ENDPOINT = DEFAULT_PHOENIX_BASE_URL;
 
 /**
  * Configuration for the Phoenix CLI
@@ -77,8 +79,7 @@ export function loadConfigFromEnvironment(): PhoenixConfig {
     config.headers = headers;
   }
 
-  // Also check for PHOENIX_PROJECT env var
-  const project = getStrFromEnvironment("PHOENIX_PROJECT");
+  const project = getStrFromEnvironment(ENV_PHOENIX_PROJECT);
   if (project) {
     config.project = project;
   }
@@ -211,13 +212,13 @@ export function validateConfig({
   const errors: string[] = [];
   if (!config.endpoint) {
     errors.push(
-      "Phoenix endpoint not configured. Set PHOENIX_HOST environment variable or use --endpoint flag."
+      `Phoenix endpoint not configured. Set ${ENV_PHOENIX_HOST} environment variable or use --endpoint flag.`
     );
   }
 
   if (projectRequired && !config.project) {
     errors.push(
-      "Project not configured. Set PHOENIX_PROJECT environment variable or use --project flag."
+      `Project not configured. Set ${ENV_PHOENIX_PROJECT} environment variable or use --project flag.`
     );
   }
 
@@ -250,10 +251,10 @@ export function getConfigErrorMessage({
     "",
     "Quick Start:",
     "  1. Set your Phoenix endpoint:",
-    "     export PHOENIX_HOST=http://localhost:6006",
+    `     export ${ENV_PHOENIX_HOST}=http://localhost:6006`,
     "",
     "  2. Set your project name:",
-    "     export PHOENIX_PROJECT=my-project",
+    `     export ${ENV_PHOENIX_PROJECT}=my-project`,
     "",
     "Or use CLI flags:",
     "  px trace list --endpoint http://localhost:6006 --project my-project",

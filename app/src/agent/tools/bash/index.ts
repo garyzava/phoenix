@@ -1,5 +1,7 @@
 // --- Bash tool ---
-export { getBashToolInput } from "./bashToolSchema";
+export { BASH_TOOL_NAME } from "./constants";
+export { bashAgentTool } from "./bashAgentTool";
+export { getBashToolInput, getBashToolSummary } from "./bashToolSchema";
 export {
   applyBashToolFilesystemPolicy,
   BASH_TOOL_READONLY_ROOT,

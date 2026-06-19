@@ -96,12 +96,12 @@ Phoenix env vars.
 | `PHOENIX_HOST` / `PHOENIX_COLLECTOR_ENDPOINT` | Phoenix base URL |
 | `PHOENIX_API_KEY` | Bearer token for Phoenix |
 | `PHOENIX_PROJECT_NAME` | Override project name for the experiment's traces |
-| `PHOENIX_TEST_TRACKING=false` | Disable sync to Phoenix for the current run |
+| `PHOENIX_TEST_DRY_RUN=true` | Disable sync to Phoenix for the current run |
 
 ## Dry-Run Mode
 
 To run tests locally without uploading to Phoenix, set
-`PHOENIX_TEST_TRACKING=false` (or omit the standard Phoenix env vars).
+`PHOENIX_TEST_DRY_RUN=true` (or omit the standard Phoenix env vars).
 The suite runs as ordinary tests, the reporter prints a local summary,
 and no network calls are made.
 

@@ -10,11 +10,13 @@ import {
   useState,
 } from "react";
 import { DialogTrigger } from "react-aria-components";
+import { Link as RouterLink } from "react-router";
 import {
   extractTableDataFromElement,
   tableDataToCSV,
   tableDataToMarkdown,
   type Components,
+  type ExtraProps,
 } from "streamdown";
 
 import { IconButton } from "../core/button";
@@ -42,48 +44,36 @@ const headingCSS = (level: 1 | 2 | 3 | 4 | 5 | 6) => css`
   color: var(--global-text-color-900);
   font-weight: var(--global-font-weight-semibold);
 
-  ${
-    level === 1 &&
-    css`
-      font-size: var(--global-font-size-xl);
-      line-height: var(--global-line-height-xl);
-    `
-  }
-  ${
-    level === 2 &&
-    css`
-      font-size: var(--global-font-size-l);
-      line-height: var(--global-line-height-l);
-    `
-  }
-  ${
-    level === 3 &&
-    css`
-      font-size: var(--global-font-size-m);
-      line-height: var(--global-line-height-m);
-    `
-  }
-  ${
-    level === 4 &&
-    css`
-      font-size: var(--global-font-size-s);
-      line-height: var(--global-line-height-s);
-    `
-  }
-  ${
-    level === 5 &&
-    css`
-      font-size: var(--global-font-size-xs);
-      line-height: var(--global-line-height-xs);
-    `
-  }
-  ${
-    level === 6 &&
-    css`
-      font-size: var(--global-font-size-xxs);
-      line-height: var(--global-line-height-xxs);
-    `
-  }
+  ${level === 1 &&
+  css`
+    font-size: var(--global-font-size-xl);
+    line-height: var(--global-line-height-xl);
+  `}
+  ${level === 2 &&
+  css`
+    font-size: var(--global-font-size-l);
+    line-height: var(--global-line-height-l);
+  `}
+  ${level === 3 &&
+  css`
+    font-size: var(--global-font-size-m);
+    line-height: var(--global-line-height-m);
+  `}
+  ${level === 4 &&
+  css`
+    font-size: var(--global-font-size-s);
+    line-height: var(--global-line-height-s);
+  `}
+  ${level === 5 &&
+  css`
+    font-size: var(--global-font-size-xs);
+    line-height: var(--global-line-height-xs);
+  `}
+  ${level === 6 &&
+  css`
+    font-size: var(--global-font-size-xxs);
+    line-height: var(--global-line-height-xxs);
+  `}
 `;
 
 const paragraphCSS = css`
@@ -109,6 +99,53 @@ const linkCSS = css`
 const strongCSS = css`
   font-weight: var(--global-font-weight-semibold);
 `;
+
+function shouldPreserveExternalLinkAttributes({
+  href,
+}: {
+  href: string | undefined;
+}) {
+  if (!href) {
+    return false;
+  }
+
+  try {
+    const url = new URL(href, window.location.href);
+
+    // Streamdown adds target/rel for links. Preserve those for external links
+    // so they keep opening in a new tab, but strip them from internal links so
+    // React Router can handle same-tab SPA navigation.
+    return url.origin !== window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+export function MarkdownLink({
+  children,
+  className,
+  href,
+  rel,
+  target,
+  node: _node,
+  ...rest
+}: ComponentPropsWithoutRef<"a"> & ExtraProps) {
+  const externalLinkAttributes = shouldPreserveExternalLinkAttributes({ href })
+    ? { rel, target }
+    : {};
+
+  return (
+    <RouterLink
+      css={linkCSS}
+      className={className}
+      to={href ?? ""}
+      {...externalLinkAttributes}
+      {...rest}
+    >
+      {children}
+    </RouterLink>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Lists
@@ -231,6 +268,7 @@ const tableCellCSS = css`
   padding: var(--global-table-cell-padding-y) var(--global-table-cell-padding-x);
   text-align: left;
   vertical-align: top;
+  overflow-wrap: break-word;
 `;
 
 const tableHeaderCellCSS = css`
@@ -238,6 +276,7 @@ const tableHeaderCellCSS = css`
   background: var(--global-table-header-background-color);
   color: var(--global-text-color-900);
   font-weight: var(--global-font-weight-semibold);
+  white-space: nowrap;
 `;
 
 // ---------------------------------------------------------------------------
@@ -478,11 +517,7 @@ export const streamdownComponents: Components = {
       {children}
     </strong>
   ),
-  a: ({ children, className, href, ...rest }) => (
-    <a css={linkCSS} className={className} href={href} {...rest}>
-      {children}
-    </a>
-  ),
+  a: MarkdownLink,
   ul: ({ children, className, ...rest }) => (
     <ul css={listCSS} className={className} {...rest}>
       {children}

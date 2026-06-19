@@ -1,3 +1,4 @@
+import json
 import re
 from datetime import datetime, timezone
 from typing import Sequence
@@ -74,6 +75,45 @@ class TestTracer:
     @pytest.fixture
     def tracer(self, span_cost_calculator: SpanCostCalculator) -> Tracer:
         return Tracer(span_cost_calculator=span_cost_calculator)
+
+    @pytest.mark.asyncio
+    async def test_get_db_traces_attaches_project_session_when_session_id_present(
+        self, db: DbSessionFactory, project: models.Project, tracer: Tracer
+    ) -> None:
+        with tracer.start_as_current_span(
+            "parent",
+            attributes={OPENINFERENCE_SPAN_KIND: "CHAIN"},
+        ) as parent_span:
+            parent_span.set_attribute(SpanAttributes.SESSION_ID, "session-abc")
+            with tracer.start_as_current_span(
+                "child",
+                attributes={OPENINFERENCE_SPAN_KIND: "LLM"},
+            ) as child_span:
+                child_span.set_attribute(SpanAttributes.SESSION_ID, "session-abc")
+
+        returned_traces = tracer.get_db_traces(project_id=project.id)
+        assert len(returned_traces) == 1
+        returned_trace = returned_traces[0]
+        project_session = returned_trace.project_session
+        assert project_session is not None
+        assert project_session.session_id == "session-abc"
+        assert project_session.project_id == project.id
+        assert project_session.start_time == returned_trace.start_time
+        assert project_session.end_time == returned_trace.end_time
+
+    @pytest.mark.asyncio
+    async def test_get_db_traces_leaves_project_session_unset_without_session_id(
+        self, db: DbSessionFactory, project: models.Project, tracer: Tracer
+    ) -> None:
+        with tracer.start_as_current_span(
+            "parent",
+            attributes={OPENINFERENCE_SPAN_KIND: "CHAIN"},
+        ):
+            pass
+
+        returned_traces = tracer.get_db_traces(project_id=project.id)
+        assert len(returned_traces) == 1
+        assert returned_traces[0].project_session is None
 
     @pytest.mark.asyncio
     async def test_save_db_traces_persists_nested_spans(
@@ -187,6 +227,32 @@ class TestTracer:
         }
 
     @pytest.mark.asyncio
+    async def test_save_db_traces_parses_json_string_attributes(
+        self, db: DbSessionFactory, project: models.Project, tracer: Tracer
+    ) -> None:
+        tool_parameters_schema = {
+            "type": "object",
+            "properties": {"command": {"type": "string"}},
+            "required": ["command"],
+        }
+        with tracer.start_as_current_span(
+            "bash",
+            attributes={OPENINFERENCE_SPAN_KIND: "TOOL"},
+        ) as span:
+            span.set_attribute(TOOL_PARAMETERS, json.dumps(tool_parameters_schema))
+            span.set_status(Status(StatusCode.OK))
+
+        returned_traces = tracer.get_db_traces(project_id=project.id)
+        assert len(returned_traces) == 1
+        returned_spans = returned_traces[0].spans
+        assert len(returned_spans) == 1
+        tool_span = returned_spans[0]
+        assert tool_span.attributes == {
+            "openinference": {"span": {"kind": "TOOL"}},
+            "tool": {"parameters": tool_parameters_schema},
+        }
+
+    @pytest.mark.asyncio
     async def test_save_db_traces_handles_multiple_traces(
         self, db: DbSessionFactory, project: models.Project, tracer: Tracer
     ) -> None:
@@ -277,6 +343,24 @@ class TestTracer:
             await session.flush()
 
         assert len(tracer._self_exporter.get_finished_spans()) == 1  # buffer should not be cleared
+
+    def test_get_db_traces_decodes_json_string_attributes(self, tracer: Tracer) -> None:
+        # `metadata` is a JSON string per OpenInference convention; get_db_traces decodes it.
+        with tracer.start_as_current_span(
+            "span",
+            attributes={
+                OPENINFERENCE_SPAN_KIND: "TOOL",
+                SpanAttributes.METADATA: '{"backend_type": "DenoSandboxBackend", "timeout": 300}',
+            },
+        ):
+            pass
+
+        db_traces = tracer.get_db_traces(project_id=1)
+        (db_span,) = db_traces[0].spans
+        assert db_span.attributes["metadata"] == {
+            "backend_type": "DenoSandboxBackend",
+            "timeout": 300,
+        }
 
     def test_clear_removes_captured_spans(self, tracer: Tracer) -> None:
         with tracer.start_as_current_span(
@@ -911,3 +995,4 @@ LLM_PROVIDER = SpanAttributes.LLM_PROVIDER
 LLM_TOKEN_COUNT_COMPLETION = SpanAttributes.LLM_TOKEN_COUNT_COMPLETION
 LLM_TOKEN_COUNT_PROMPT = SpanAttributes.LLM_TOKEN_COUNT_PROMPT
 OPENINFERENCE_SPAN_KIND = SpanAttributes.OPENINFERENCE_SPAN_KIND
+TOOL_PARAMETERS = SpanAttributes.TOOL_PARAMETERS

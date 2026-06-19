@@ -2083,7 +2083,7 @@ def _insert_spans(app: _AppInfo, n: int) -> tuple[_ExistingSpan, ...]:
 
     span_ids = set()
     for span in spans:
-        assert (context := span.get_span_context())  # type: ignore[no-untyped-call]
+        assert (context := span.get_span_context())
         span_ids.add(format_span_id(context.span_id))
     assert len(span_ids) == n
 
@@ -2251,6 +2251,8 @@ _VIEWER_BLOCKED_WRITE_OPERATIONS = (
     (415, "POST", "v1/traces"),
     # PUT routes
     (422, "PUT", "v1/annotation_configs/fake-id-{}"),
+    # PATCH routes
+    (422, "PATCH", "v1/experiments/fake-id-{}"),
     # DELETE routes
     (422, "DELETE", "v1/annotation_configs/fake-id-{}"),
     (422, "DELETE", "v1/datasets/fake-id-{}"),

@@ -2,6 +2,7 @@ from secrets import token_hex
 from typing import Any, AsyncIterator
 
 import pytest
+from sqlalchemy import select
 from strawberry.relay import GlobalID
 
 from phoenix.db import models
@@ -1078,6 +1079,70 @@ class TestBuiltInEvaluatorMultiOutput:
         assert isinstance(output_configs, list)
         assert len(output_configs) == 0
 
+    async def test_builtin_null_output_configs_falls_back_to_base_evaluator(
+        self,
+        gql_client: AsyncGraphQLClient,
+        db: DbSessionFactory,
+        synced_builtin_evaluators: None,
+    ) -> None:
+        """Verify that null output_configs falls back to the builtin evaluator's configs."""
+        async with db() as session:
+            dataset = models.Dataset(
+                name=f"test-dataset-null-output-configs-{token_hex(4)}",
+                metadata_={},
+            )
+            session.add(dataset)
+            await session.flush()
+
+            project = models.Project(name=f"test-null-output-configs-project-{token_hex(4)}")
+            session.add(project)
+            await session.flush()
+
+            contains_id = await session.scalar(
+                select(models.BuiltinEvaluator.id).where(models.BuiltinEvaluator.key == "contains")
+            )
+            assert contains_id is not None
+
+            dataset_eval = models.DatasetEvaluators(
+                dataset_id=dataset.id,
+                evaluator_id=contains_id,
+                name=Identifier("contains_null_output_configs"),
+                input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+                output_configs=None,
+                project_id=project.id,
+            )
+            session.add(dataset_eval)
+            await session.flush()
+            dataset_eval_id = dataset_eval.id
+
+        resp = await gql_client.execute(
+            """query ($id: ID!) {
+                node(id: $id) {
+                    ... on DatasetEvaluator {
+                        name
+                        outputConfigs {
+                            __typename
+                            ... on CategoricalAnnotationConfig {
+                                name
+                                optimizationDirection
+                                values { label score }
+                            }
+                        }
+                    }
+                }
+            }""",
+            variables={"id": str(GlobalID(DatasetEvaluator.__name__, str(dataset_eval_id)))},
+        )
+        assert not resp.errors and resp.data
+        node = resp.data["node"]
+        assert node["name"] == "contains_null_output_configs"
+        output_configs = node["outputConfigs"]
+        assert isinstance(output_configs, list)
+        assert len(output_configs) >= 1
+        output_config = output_configs[0]
+        assert output_config["__typename"] == "CategoricalAnnotationConfig"
+        assert output_config["name"] == "contains"
+
 
 class TestLLMEvaluatorOutputConfigs:
     """Tests for LLMEvaluator.outputConfigs GraphQL field resolution."""
@@ -1315,3 +1380,88 @@ class TestDatasetEvaluatorFields:
         )
         assert not resp.errors and resp.data
         assert resp.data["node"]["user"] is None
+
+
+class TestCodeEvaluatorVersionGraphQLTraversal:
+    async def test_currentVersion_versions_sequence_previous(
+        self,
+        db: DbSessionFactory,
+        gql_client: AsyncGraphQLClient,
+    ) -> None:
+        import sqlalchemy as sa
+
+        from phoenix.server.sandbox.sync import sync_languages
+
+        async with db() as session:
+            await sync_languages(session)
+            language_row = await session.scalar(
+                sa.select(models.Language).where(models.Language.name == "PYTHON")
+            )
+            assert language_row is not None
+
+            evaluator_row = models.CodeEvaluator(
+                name=Identifier(root=f"traverse-{token_hex(4)}"),
+                description="traversal test",
+                metadata_={},
+                language="PYTHON",
+            )
+            session.add(evaluator_row)
+            await session.flush()
+
+            v1 = models.CodeEvaluatorVersion(
+                code_evaluator_id=evaluator_row.id,
+                source_code="def evaluate(input): return {'score': 0.0}",
+            )
+            session.add(v1)
+            await session.flush()
+            v2 = models.CodeEvaluatorVersion(
+                code_evaluator_id=evaluator_row.id,
+                source_code="def evaluate(input): return {'score': 1.0}",
+            )
+            session.add(v2)
+            await session.flush()
+            evaluator_id = evaluator_row.id
+            v1_gid = str(GlobalID("CodeEvaluatorVersion", str(v1.id)))
+            v2_gid = str(GlobalID("CodeEvaluatorVersion", str(v2.id)))
+
+        evaluator_gid = str(GlobalID("CodeEvaluator", str(evaluator_id)))
+        resp = await gql_client.execute(
+            """
+            query ($id: ID!, $versionId: ID!) {
+                node(id: $id) {
+                    ... on CodeEvaluator {
+                        sourceCode
+                        inputSchema
+                        currentVersion {
+                            id
+                            sequenceNumber
+                            previousVersion { id }
+                        }
+                        versions(first: 10) {
+                            edges { node { id sequenceNumber } }
+                        }
+                        version(versionId: $versionId) {
+                            id
+                            sequenceNumber
+                        }
+                    }
+                }
+            }
+            """,
+            variables={"id": evaluator_gid, "versionId": v1_gid},
+        )
+        assert not resp.errors and resp.data is not None
+        ce = resp.data["node"]
+        assert ce["sourceCode"] == "def evaluate(input): return {'score': 1.0}"
+        assert set(ce["inputSchema"]["properties"]) == {"input"}
+        cv = ce["currentVersion"]
+        assert cv["id"] == v2_gid
+        assert cv["sequenceNumber"] == 2
+        assert cv["previousVersion"]["id"] == v1_gid
+
+        version_node_ids = [edge["node"]["id"] for edge in ce["versions"]["edges"]]
+        assert version_node_ids == [v2_gid, v1_gid]
+
+        looked_up = ce["version"]
+        assert looked_up["id"] == v1_gid
+        assert looked_up["sequenceNumber"] == 1

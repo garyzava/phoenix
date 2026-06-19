@@ -1,16 +1,17 @@
 /**
  * Runtime capabilities are feature flags that shape what the agent can do and
- * how the UI should expose those controls. The server owns model-facing
- * capability guidance; the frontend sends the current capability state.
+ * how the UI should expose those controls.
  *
- * For tool-extension workflow guidance, see
- * `.agents/skills/phoenix-pxi/resources/extending-tool-registry.md`.
+ * For tool-extension workflow guidance, see the `defineTool` /
+ * `defineClientActionTool` helpers in `./registry` and the registry aggregator
+ * in `./toolRegistry`.
  */
 export type AgentCapabilityKey =
   | "bash.retainInactiveSessions"
   | "graphql.mutations"
-  // TODO(chat-v2-migration): remove once /chat-v2 is the only endpoint.
-  | "chat.useV2Endpoint";
+  | "session.storeSessions"
+  | "subagents.enabled"
+  | "web.access";
 
 /** Describes one capability and how it should appear across the app. */
 export type AgentCapabilityDefinition = {
@@ -28,8 +29,9 @@ export type AgentCapabilities = Record<AgentCapabilityKey, boolean>;
 const DEFAULT_AGENT_CAPABILITIES: AgentCapabilities = {
   "bash.retainInactiveSessions": false,
   "graphql.mutations": false,
-  // TODO(chat-v2-migration): remove once /chat-v2 is the only endpoint.
-  "chat.useV2Endpoint": false,
+  "session.storeSessions": false,
+  "subagents.enabled": false,
+  "web.access": false,
 };
 
 /** Ordered capability catalog used by the UI and runtime. */
@@ -52,15 +54,30 @@ export const AGENT_CAPABILITY_DEFINITIONS: AgentCapabilityDefinition[] = [
     scope: "global",
     controlSurface: "experimental-settings",
   },
-  // TODO(chat-v2-migration): remove this entire definition once /chat-v2 is the only endpoint.
   {
-    key: "chat.useV2Endpoint",
-    label: "Use chat v2 endpoint",
+    key: "session.storeSessions",
+    label: "Store recent sessions",
     description:
-      "Routes chat requests to the new pydantic-ai-backed /chat-v2 endpoint instead of /chat. Experimental — many features are not yet wired up.",
+      "Keeps the three most recent chat sessions instead of replacing session history when starting a new chat.",
     defaultValue: false,
     scope: "global",
     controlSurface: "experimental-settings",
+  },
+  {
+    key: "subagents.enabled",
+    label: "Subagents",
+    description:
+      "Lets the assistant delegate work to subagents that run their own tool-using turns. Experimental and may consume large numbers of tokens.",
+    defaultValue: false,
+    scope: "global",
+  },
+  {
+    key: "web.access",
+    label: "Web search",
+    description:
+      "Lets the assistant use provider-native web search and URL fetching when the selected model supports it.",
+    defaultValue: false,
+    scope: "global",
   },
 ];
 

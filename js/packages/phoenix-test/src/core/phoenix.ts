@@ -2,6 +2,13 @@ import { createClient } from "@arizeai/phoenix-client";
 import type { PhoenixClient } from "@arizeai/phoenix-client";
 import { createDataset } from "@arizeai/phoenix-client/datasets";
 import {
+  ENV_ENVIRONMENT,
+  ENV_NODE_ENV,
+  ENV_PHOENIX_ENVIRONMENT,
+  ENV_PHOENIX_TEST_DRY_RUN,
+  isTruthyFlag,
+} from "@arizeai/phoenix-config";
+import {
   attachGlobalTracerProvider,
   createNoOpProvider,
   type GlobalTracerProviderRegistration,
@@ -21,15 +28,14 @@ import type { Annotation, KVMap } from "./types";
  * Decide whether tests should sync to Phoenix.
  *
  * Tracking is enabled by default. It can be disabled by setting
- * `PHOENIX_TEST_TRACKING=false`.
+ * `PHOENIX_TEST_DRY_RUN=true`.
  */
 export function isTrackingEnabled(): {
   enabled: boolean;
   reason?: string;
 } {
-  const flag = (process.env.PHOENIX_TEST_TRACKING ?? "").toLowerCase();
-  if (flag === "false" || flag === "0" || flag === "off") {
-    return { enabled: false, reason: "PHOENIX_TEST_TRACKING is disabled" };
+  if (isTruthyFlag(process.env[ENV_PHOENIX_TEST_DRY_RUN])) {
+    return { enabled: false, reason: "PHOENIX_TEST_DRY_RUN is enabled" };
   }
   return { enabled: true };
 }
@@ -159,7 +165,7 @@ function buildLinks(
  * Initialize the suite: upload the dataset, create the experiment, and
  * register the OpenInference tracer.
  *
- * If tracking is disabled (no Phoenix env vars, or PHOENIX_TEST_TRACKING=false),
+ * If tracking is disabled (no Phoenix env vars, or PHOENIX_TEST_DRY_RUN=true),
  * this populates a no-op tracer and exits without making any network calls.
  */
 export async function initializeSuite(suite: SuiteState): Promise<void> {
@@ -503,9 +509,9 @@ export async function teardownSuite(suite: SuiteState): Promise<void> {
 function envMetadata(): KVMap {
   const out: KVMap = {};
   const env =
-    process.env.PHOENIX_ENVIRONMENT ??
-    process.env.ENVIRONMENT ??
-    process.env.NODE_ENV;
+    process.env[ENV_PHOENIX_ENVIRONMENT] ??
+    process.env[ENV_ENVIRONMENT] ??
+    process.env[ENV_NODE_ENV];
   if (env) out.environment = env;
   return out;
 }

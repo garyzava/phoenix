@@ -21,10 +21,11 @@ from phoenix.config import (
     TLSConfigVerifyClient,
     get_env_access_token_expiry,
     get_env_allowed_origins,
+    get_env_allowed_sandbox_providers,
     get_env_auth_settings,
-    get_env_dangerously_enable_agents,
     get_env_database_connection_str,
     get_env_database_schema,
+    get_env_disable_agent_assistant,
     get_env_enable_prometheus,
     get_env_grpc_port,
     get_env_host,
@@ -125,12 +126,24 @@ _WELCOME_MESSAGE = Environment(loader=BaseLoader()).from_string("""
 {%- if schema %}
 |    - Schema: {{ schema }}
 {%- endif %}
-{%- if agents_enabled %}
 |
-|  🧪 Experimental Features 🧪
-|  Agents: Enabled
+|  📦 Code Sandbox Providers 📦
+{%- for provider in sandbox_providers %}
+|  - {{ provider.name }}: {{ "✅ Allowed" if provider.enabled else "❌ Disabled" }}
+{%- endfor %}
+{%- if agent_assistant_disabled %}
+|
+|  Agent Assistant: Disabled
 {%- endif %}
 """)
+
+
+def _get_sandbox_provider_statuses() -> list[dict[str, object]]:
+    """Return per-provider enabled/disabled status for the launch banner."""
+    from phoenix.server.sandbox.types import SANDBOX_BACKEND_TYPES
+
+    allowed = get_env_allowed_sandbox_providers()
+    return [{"name": name, "enabled": name in allowed} for name in sorted(SANDBOX_BACKEND_TYPES)]
 
 
 def _add_server_args(parser: ArgumentParser) -> None:
@@ -291,7 +304,8 @@ def run(args: Namespace) -> None:
         tls_enabled_for_grpc=tls_enabled_for_grpc,
         tls_verify_client=tls_verify_client,
         allowed_origins=allowed_origins,
-        agents_enabled=get_env_dangerously_enable_agents(),
+        agent_assistant_disabled=get_env_disable_agent_assistant(),
+        sandbox_providers=_get_sandbox_provider_statuses(),
     )
 
     msg = no_emojis_on_windows(msg)

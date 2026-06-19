@@ -27,13 +27,15 @@ import wrapt
 from email_validator import EmailNotValidError, validate_email
 from ldap3.core.exceptions import LDAPInvalidDnError
 from ldap3.utils.dn import parse_dn
-from starlette.datastructures import URL, Secret
+from pydantic import SecretStr
+from starlette.datastructures import URL
 from typing_extensions import TypeAlias, get_args
 
 from phoenix.utilities.logging import log_a_list
 from phoenix.utilities.re import parse_env_headers
 
 if TYPE_CHECKING:
+    from phoenix.db.models import SandboxBackendType
     from phoenix.server.oauth2 import OAuth2Clients
 
 # Assignable roles (SYSTEM is internal-only and not included)
@@ -77,6 +79,17 @@ agent traces to a remote collector.
 ENV_PHOENIX_AGENTS_ASSISTANT_PROJECT_NAME = "PHOENIX_AGENTS_ASSISTANT_PROJECT_NAME"
 """
 Project name used for assistant agent traces.
+"""
+ENV_PHOENIX_AGENTS_DISABLE_WEB_ACCESS = "PHOENIX_AGENTS_DISABLE_WEB_ACCESS"
+"""
+Disables PXI native web search and web fetch capabilities even when external
+resources are otherwise allowed.
+"""
+ENV_PHOENIX_DISABLE_AGENT_ASSISTANT = "PHOENIX_DISABLE_AGENT_ASSISTANT"
+"""
+Whether to disable the agent assistant feature (the /chat endpoint). Defaults to False,
+meaning the assistant is enabled by default. Set to True on the Phoenix server to turn
+it off for the whole deployment.
 """
 ENV_PHOENIX_WORKING_DIR = "PHOENIX_WORKING_DIR"
 """
@@ -306,13 +319,6 @@ Whether or not to log migrations. Defaults to true.
 """
 
 ENV_PHOENIX_DANGEROUSLY_DISABLE_MIGRATIONS = "PHOENIX_DANGEROUSLY_DISABLE_MIGRATIONS"
-
-ENV_PHOENIX_DANGEROUSLY_ENABLE_AGENTS = "PHOENIX_DANGEROUSLY_ENABLE_AGENTS"
-"""
-Whether or not to enable the agents feature (the /chat endpoint). Defaults to False.
-
-This is an unreleased feature and should only be enabled for development or testing.
-"""
 """
 Whether or not to disable migrations. Defaults to None / False.
 
@@ -772,6 +778,21 @@ ENV_PHOENIX_DEFAULT_RETENTION_POLICY_DAYS = "PHOENIX_DEFAULT_RETENTION_POLICY_DA
 The default retention policy for traces in days.
 """
 
+ENV_PHOENIX_ALLOWED_SANDBOX_PROVIDERS = "PHOENIX_ALLOWED_SANDBOX_PROVIDERS"
+"""
+A comma-separated list of sandbox providers to allow.
+Accepted values: WASM, E2B, DAYTONA, VERCEL, DENO, MODAL. Case-insensitive.
+When not set, all providers are allowed. To disable all sandbox providers, set to NONE.
+Example: PHOENIX_ALLOWED_SANDBOX_PROVIDERS=WASM,DENO
+"""
+ENV_PHOENIX_WASM_BINARY_PATH = "PHOENIX_WASM_BINARY_PATH"
+"""
+Override path to a pre-downloaded CPython WASM binary used by the WASM sandbox
+provider. When set, the binary at this path is used as-is (no SHA verification,
+no download). When unset, the binary is downloaded on first use under
+PHOENIX_WORKING_DIR/wasm. Primarily used in CI to point at a cached binary.
+"""
+
 
 @dataclass(frozen=True)
 class TLSConfig:
@@ -1192,6 +1213,57 @@ def validate_env_allowed_providers() -> None:
         )
 
 
+def get_env_allowed_sandbox_providers() -> frozenset[SandboxBackendType]:
+    """Effective set of allowed sandbox provider kind names.
+
+    - Unset → ``SANDBOX_BACKEND_TYPES`` (all kinds allowed).
+    - Token ``NONE`` → empty frozenset (kill switch; other tokens ignored).
+    - Otherwise → frozenset of stripped, uppercased comma-separated tokens.
+    """
+    from phoenix.server.sandbox.types import SANDBOX_BACKEND_TYPES
+
+    raw = getenv(ENV_PHOENIX_ALLOWED_SANDBOX_PROVIDERS)
+    if not raw:
+        return SANDBOX_BACKEND_TYPES
+    names = frozenset(name.strip().upper() for name in raw.split(",") if name.strip())
+    if "NONE" in names:
+        return frozenset()
+    return cast("frozenset[SandboxBackendType]", names)
+
+
+def validate_env_allowed_sandbox_providers() -> None:
+    """Raise ValueError if PHOENIX_ALLOWED_SANDBOX_PROVIDERS contains unknown provider kinds."""
+    from phoenix.server.sandbox.types import SANDBOX_BACKEND_TYPES
+
+    if names := get_env_allowed_sandbox_providers() - SANDBOX_BACKEND_TYPES:
+        raise ValueError(
+            f"PHOENIX_ALLOWED_SANDBOX_PROVIDERS contains unrecognized kind names: "
+            f"{', '.join(sorted(names))}. "
+            f"Valid names are: {', '.join(sorted(SANDBOX_BACKEND_TYPES))}"
+        )
+
+
+def get_env_wasm_binary_path() -> Optional[Path]:
+    """Operator-supplied path to a pre-downloaded CPython WASM binary, if set."""
+    value = getenv(ENV_PHOENIX_WASM_BINARY_PATH)
+    return Path(value) if value else None
+
+
+def validate_env_wasm_binary_path() -> None:
+    """Raise ValueError if PHOENIX_WASM_BINARY_PATH is set but is not a readable, non-empty file."""
+    path = get_env_wasm_binary_path()
+    if path is None:
+        return
+    try:
+        _validate_file_exists_and_is_readable(path, description="WASM binary")
+    except ValueError as exc:
+        raise ValueError(
+            f"{ENV_PHOENIX_WASM_BINARY_PATH}={path} is invalid: {exc}. "
+            f"Either pre-download the CPython WASM binary to that path or unset the env "
+            f"var to fall back to the default download location under PHOENIX_WORKING_DIR."
+        ) from exc
+
+
 def get_env_disable_brute_force_login_protection() -> bool:
     """
     Gets the value of the PHOENIX_DISABLE_BRUTE_FORCE_LOGIN_PROTECTION environment variable.
@@ -1207,28 +1279,28 @@ def get_env_brute_force_login_protection_max_attempts() -> int:
     return _int_val(ENV_PHOENIX_BRUTE_FORCE_LOGIN_PROTECTION_MAX_ATTEMPTS, 5)
 
 
-def get_env_phoenix_secret() -> Secret:
+def get_env_phoenix_secret() -> SecretStr:
     """
     Gets the value of the PHOENIX_SECRET environment variable
     and performs validation.
     """
     phoenix_secret = getenv(ENV_PHOENIX_SECRET)
     if phoenix_secret is None:
-        return Secret("")
+        return SecretStr("")
     from phoenix.auth import REQUIREMENTS_FOR_PHOENIX_SECRET
 
     REQUIREMENTS_FOR_PHOENIX_SECRET.validate(phoenix_secret, "Phoenix secret")
-    return Secret(phoenix_secret)
+    return SecretStr(phoenix_secret)
 
 
-def get_env_phoenix_admin_secret() -> Secret:
+def get_env_phoenix_admin_secret() -> SecretStr:
     """
     Gets the value of the PHOENIX_ADMIN_SECRET environment variable
     and performs validation.
     """
     phoenix_admin_secret = getenv(ENV_PHOENIX_ADMIN_SECRET)
     if phoenix_admin_secret is None:
-        return Secret("")
+        return SecretStr("")
     if not (phoenix_secret := get_env_phoenix_secret()):
         raise ValueError(
             f"`{ENV_PHOENIX_ADMIN_SECRET}` must be not be set without "
@@ -1237,17 +1309,17 @@ def get_env_phoenix_admin_secret() -> Secret:
     from phoenix.auth import REQUIREMENTS_FOR_PHOENIX_SECRET
 
     REQUIREMENTS_FOR_PHOENIX_SECRET.validate(phoenix_admin_secret, "Phoenix secret")
-    if phoenix_admin_secret == str(phoenix_secret):
+    if phoenix_admin_secret == phoenix_secret.get_secret_value():
         raise ValueError(
             f"`{ENV_PHOENIX_ADMIN_SECRET}` must be different from `{ENV_PHOENIX_SECRET}`"
         )
-    return Secret(phoenix_admin_secret)
+    return SecretStr(phoenix_admin_secret)
 
 
-def get_env_default_admin_initial_password() -> Secret:
+def get_env_default_admin_initial_password() -> SecretStr:
     from phoenix.auth import DEFAULT_ADMIN_PASSWORD
 
-    return Secret(getenv(ENV_PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD) or DEFAULT_ADMIN_PASSWORD)
+    return SecretStr(getenv(ENV_PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD) or DEFAULT_ADMIN_PASSWORD)
 
 
 def get_env_cookies_path() -> str:
@@ -1277,11 +1349,19 @@ def get_env_phoenix_agents_assistant_project_name() -> str:
     return getenv(ENV_PHOENIX_AGENTS_ASSISTANT_PROJECT_NAME, "assistant_agent")
 
 
+def get_env_phoenix_agents_disable_web_access() -> bool:
+    return _bool_val(ENV_PHOENIX_AGENTS_DISABLE_WEB_ACCESS, False)
+
+
+def get_env_phoenix_agents_web_access_enabled() -> bool:
+    return get_env_allow_external_resources() and not get_env_phoenix_agents_disable_web_access()
+
+
 class AuthSettings(NamedTuple):
     enable_auth: bool
     disable_basic_auth: bool
-    phoenix_secret: Secret
-    phoenix_admin_secret: Secret
+    phoenix_secret: SecretStr
+    phoenix_admin_secret: SecretStr
     oauth2_clients: OAuth2Clients
     ldap_config: Optional[LDAPConfig]
 
@@ -2846,6 +2926,7 @@ class RestrictedPath(wrapt.ObjectProxy):  # type: ignore[misc]
 ROOT_DIR = RestrictedPath(WORKING_DIR)
 INFERENCES_DIR = RestrictedPath(WORKING_DIR / "inferences")
 TRACE_DATASETS_DIR = RestrictedPath(WORKING_DIR / "trace_datasets")
+WASM_DIR = RestrictedPath(WORKING_DIR / "wasm")
 
 
 def ensure_working_dir_if_needed() -> None:
@@ -2864,6 +2945,7 @@ def ensure_working_dir_if_needed() -> None:
             ROOT_DIR,
             INFERENCES_DIR,
             TRACE_DATASETS_DIR,
+            WASM_DIR,
         ):
             path.mkdir(parents=True, exist_ok=True)
     except Exception as e:
@@ -3225,8 +3307,8 @@ def get_env_disable_migrations() -> bool:
     return _bool_val(ENV_PHOENIX_DANGEROUSLY_DISABLE_MIGRATIONS, False)
 
 
-def get_env_dangerously_enable_agents() -> bool:
-    return _bool_val(ENV_PHOENIX_DANGEROUSLY_ENABLE_AGENTS, False)
+def get_env_disable_agent_assistant() -> bool:
+    return _bool_val(ENV_PHOENIX_DISABLE_AGENT_ASSISTANT, False)
 
 
 def get_env_mask_internal_server_errors() -> bool:
@@ -3334,6 +3416,8 @@ def verify_server_environment_variables() -> None:
     get_env_max_spans_queue_size()
     validate_env_support_email()
     validate_env_allowed_providers()
+    validate_env_allowed_sandbox_providers()
+    validate_env_wasm_binary_path()
 
     # Notify users about deprecated environment variables if they are being used.
     if os.getenv("PHOENIX_ENABLE_WEBSOCKETS") is not None:

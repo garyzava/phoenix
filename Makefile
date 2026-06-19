@@ -16,6 +16,7 @@ JS_DIR := js
 SCHEMAS_DIR := schemas
 PACKAGES_DIR := packages
 PHOENIX_CLIENT_GENERATED := packages/phoenix-client/src/phoenix/client/__generated__
+GH_COMMENT_WATCH_DIR := scripts/gh-comment-watch
 
 # Colors for output
 CYAN := \033[0;36m
@@ -31,12 +32,13 @@ NC := \033[0m # No Color
 .PHONY: help check-tools \
 	setup install-python install-node \
 	graphql schema-graphql relay-build \
-	openapi schema-openapi codegen-python-client codegen-ts-client codegen-ts-app \
+	openapi schema-openapi schema-generative-ui codegen-python-client codegen-ts-client codegen-ts-app \
 	dev dev-backend dev-frontend dev-docker dev-mock-llm \
 	test test-python test-frontend test-ts test-helm test-jcs typecheck typecheck-python typecheck-python-ty typecheck-frontend typecheck-ts \
 	format format-python format-frontend format-ts lint lint-python lint-frontend lint-ts clean-notebooks \
 	build build-python build-frontend build-ts \
-	codegen-prompts sync-models schema-ddl check-graphql-permissions \
+	codegen-prompts sync-models schema-ddl check-graphql-permissions gen-otel-models \
+	gh-comment-watch \
 	clean clean-all
 
 help: ## Show this help message
@@ -49,6 +51,7 @@ help: ## Show this help message
 	@echo -e "  schema-graphql         - Generate GraphQL schema only"
 	@echo -e "  relay-build            - Build Relay from existing schema"
 	@echo -e "  schema-openapi         - Generate OpenAPI schema only"
+	@echo -e "  schema-generative-ui   - Generate Generative UI catalog schema artifacts"
 	@echo -e "  codegen-python-client  - Generate Python client types from OpenAPI"
 	@echo -e "  codegen-ts-client      - Generate TypeScript client types from OpenAPI"
 	@echo -e "  codegen-ts-app         - Generate TypeScript OpenAPI types for frontend (app/)"
@@ -94,6 +97,8 @@ help: ## Show this help message
 	@echo -e "  codegen-prompts        - Compile YAML prompts to Python and TypeScript"
 	@echo -e "  sync-models            - Sync model cost manifest from remote sources"
 	@echo -e "  schema-ddl             - Compile DDL schema from PostgreSQL (use ARGS= for arguments)"
+	@echo -e "  gen-otel-models        - Generate OTel GenAI semconv Pydantic models"
+	@echo -e "  gh-comment-watch       - Start the GitHub comment watcher"
 	@echo -e ""
 	@echo -e "$(GREEN)Build:$(NC)"
 	@echo -e "  $(YELLOW)build$(NC)                 - Build everything (Python + frontend + TypeScript packages)"
@@ -201,6 +206,11 @@ codegen-ts-app: ## Generate TypeScript OpenAPI types for app/
 	@echo -e "$(CYAN)Generating TypeScript OpenAPI types for app...$(NC)"
 	@cd $(APP_DIR) && $(PNPM) run --silent generate:openapi
 	@echo -e "$(GREEN)✓ Done$(NC)"
+
+schema-generative-ui: ## Generate generative UI catalog schema artifacts
+	@echo -e "$(CYAN)Generating UI catalog schema artifacts...$(NC)"
+	@cd $(APP_DIR) && $(PNPM) run --silent generate:generative-ui-catalog
+	@echo -e "$(GREEN)✓ src/phoenix/server/generative_ui$(NC)"
 
 openapi: schema-openapi codegen-python-client codegen-ts-client codegen-ts-app ## Generate OpenAPI schema and all clients (full workflow)
 	@echo -e "$(GREEN)✓ OpenAPI schema workflow complete$(NC)"
@@ -366,6 +376,13 @@ check-graphql-permissions: ## Ensure GraphQL mutations and subscriptions have pe
 	@$(UV) run python $(CURDIR)/scripts/ci/ensure_graphql_mutations_have_permission_classes.py src/phoenix/server/api
 	@echo -e "$(GREEN)✓ Done$(NC)"
 
+gen-otel-models: ## Generate OTel GenAI semconv Pydantic models into src/phoenix/trace/gen_ai/__generated__/models.py
+	@echo -e "$(CYAN)Generating OTel GenAI semconv Pydantic models...$(NC)"
+	@$(UV) run --script scripts/generate_otel_gen_ai_models.py
+	@$(UV) run ruff format src/phoenix/trace/gen_ai/__generated__/models.py
+	@$(UV) run ruff check --fix src/phoenix/trace/gen_ai/__generated__/models.py
+	@echo -e "$(GREEN)✓ src/phoenix/trace/gen_ai/__generated__/models.py$(NC)"
+
 test-jcs: ## Test JSON canonicalization schema implementation
 	@if [ ! -f .jcs-test-data/es6testfile100m.txt ]; then \
 		echo -e "$(CYAN)Downloading ES6 numbers test file...$(NC)"; \
@@ -387,7 +404,11 @@ dev-docker: ## Run Docker devops environment (use ARGS= to pass arguments, defau
 
 dev-mock-llm: ## Start the mock LLM server
 	@echo -e "$(CYAN)Starting mock LLM server...$(NC)"
-	cd scripts/mock-llm-server && $(PNPM) install --frozen-lockfile && $(PNPM) run build:all && $(PNPM) start
+	cd scripts/mock-llm-server && $(PNPM) install && $(PNPM) run build:all && $(PNPM) start
+
+gh-comment-watch: ## Start the GitHub comment watcher
+	@echo -e "$(CYAN)Starting GH Comment Watch...$(NC)"
+	cd $(GH_COMMENT_WATCH_DIR) && $(PNPM) start
 
 #=============================================================================
 # Cleanup

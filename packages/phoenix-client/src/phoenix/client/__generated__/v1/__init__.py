@@ -8,11 +8,6 @@ from typing import Any, Literal, Mapping, Optional, Sequence, TypedDict, Union
 from typing_extensions import NotRequired
 
 
-class AgentCapabilities(TypedDict):
-    bash_retainInactiveSessions: NotRequired[bool]
-    graphql_mutations: NotRequired[bool]
-
-
 class AgentSpanContext(TypedDict):
     type: Literal["span"]
     projectNodeId: NotRequired[str]
@@ -36,9 +31,30 @@ class AppContext(TypedDict):
     timeZone: str
 
 
+class AssistantMessageMetadataTraceIds(TypedDict):
+    traceId: str
+    rootSpanId: str
+
+
+class AssistantMessageMetadataUsageTokenDetails(TypedDict):
+    cacheRead: int
+    cacheWrite: int
+
+
+class AssistantMessageMetadataUsageTokens(TypedDict):
+    prompt: int
+    completion: int
+    total: int
+
+
 class CategoricalAnnotationValue(TypedDict):
     label: str
     score: NotRequired[float]
+
+
+class CodeEvaluatorContext(TypedDict):
+    type: Literal["code_evaluator"]
+    evaluatorNodeId: NotRequired[str]
 
 
 class CreateExperimentRequestBody(TypedDict):
@@ -74,6 +90,12 @@ class CreateSpansResponseBody(TypedDict):
     total_queued: int
 
 
+class CustomProviderModelSelection(TypedDict):
+    providerId: str
+    modelName: str
+    providerType: Literal["custom"]
+
+
 class DataUIPart(TypedDict):
     type: str
     data: Any
@@ -88,6 +110,12 @@ class Dataset(TypedDict):
     created_at: str
     updated_at: str
     example_count: int
+
+
+class DatasetContext(TypedDict):
+    type: Literal["dataset"]
+    datasetNodeId: str
+    datasetVersionNodeId: NotRequired[str]
 
 
 class DatasetExample(TypedDict):
@@ -124,6 +152,8 @@ class Experiment(TypedDict):
     id: str
     dataset_id: str
     dataset_version_id: str
+    name: str
+    description: Optional[str]
     repetitions: int
     metadata: Mapping[str, Any]
     project_name: Optional[str]
@@ -161,25 +191,17 @@ class FileUIPart(TypedDict):
     providerMetadata: NotRequired[Mapping[str, Mapping[str, Any]]]
 
 
-class FreeformAnnotationConfig(TypedDict):
-    type: Literal["FREEFORM"]
-    name: str
-    id: str
-    description: NotRequired[str]
-
-
-class FreeformAnnotationConfigData(TypedDict):
-    type: Literal["FREEFORM"]
-    name: str
-    description: NotRequired[str]
-
-
 class GetDatasetResponseBody(TypedDict):
     data: DatasetWithExampleCount
 
 
 class GetExperimentResponseBody(TypedDict):
     data: Experiment
+
+
+class GraphQLContext(TypedDict):
+    type: Literal["graphql"]
+    mutationsEnabled: bool
 
 
 class IncompleteExperimentEvaluation(TypedDict):
@@ -257,6 +279,11 @@ class ListExperimentsResponseBody(TypedDict):
     next_cursor: Optional[str]
 
 
+class LlmEvaluatorContext(TypedDict):
+    type: Literal["llm_evaluator"]
+    evaluatorNodeId: NotRequired[str]
+
+
 class LocalUserData(TypedDict):
     email: str
     username: str
@@ -293,9 +320,38 @@ class OtlpStatus(TypedDict):
     message: NotRequired[str]
 
 
-class PlaygroundContext(TypedDict):
-    type: Literal["playground"]
-    instanceIds: Sequence[int]
+class PlaygroundBuiltinModelContext(TypedDict):
+    type: Literal["builtin"]
+    provider: str
+    modelName: str
+
+
+class PlaygroundCustomProviderModelContext(TypedDict):
+    type: Literal["custom"]
+    customProviderId: str
+    customProviderName: str
+    provider: str
+    modelName: str
+
+
+class PlaygroundEvaluatorContext(TypedDict):
+    datasetEvaluatorId: str
+    name: str
+    kind: Literal["LLM", "CODE", "BUILTIN"]
+    isBuiltin: bool
+    isApplied: bool
+
+
+class PlaygroundExperimentScaffoldContext(TypedDict):
+    name: NotRequired[str]
+    description: NotRequired[str]
+    hasMetadata: NotRequired[bool]
+
+
+class PlaygroundInstanceContext(TypedDict):
+    instanceId: int
+    model: NotRequired[Union[PlaygroundBuiltinModelContext, PlaygroundCustomProviderModelContext]]
+    experimentId: NotRequired[str]
 
 
 class Project(TypedDict):
@@ -589,9 +645,16 @@ class SessionAnnotationsResponseBody(TypedDict):
     next_cursor: Optional[str]
 
 
+class SessionContext(TypedDict):
+    type: Literal["session"]
+    projectNodeId: str
+    sessionNodeId: str
+
+
 class SessionNoteData(TypedDict):
     session_id: str
     note: str
+    identifier: NotRequired[str]
 
 
 class SessionTraceData(TypedDict):
@@ -664,10 +727,16 @@ class SpanEvent(TypedDict):
 class SpanNoteData(TypedDict):
     span_id: str
     note: str
+    identifier: NotRequired[str]
 
 
 class StepStartUIPart(TypedDict):
     type: Literal["step-start"]
+
+
+class SubagentsContext(TypedDict):
+    type: Literal["subagents"]
+    enabled: bool
 
 
 class TextContentPart(TypedDict):
@@ -695,6 +764,7 @@ class ToolApprovalResponded(TypedDict):
 class ToolApprovalRespondedPart(TypedDict):
     type: str
     toolCallId: str
+    title: NotRequired[str]
     state: NotRequired[str]
     input: NotRequired[Any]
     providerExecuted: NotRequired[bool]
@@ -711,6 +781,7 @@ class ToolCallFunction(TypedDict):
 class ToolInputAvailablePart(TypedDict):
     type: str
     toolCallId: str
+    title: NotRequired[str]
     state: NotRequired[str]
     input: NotRequired[Any]
     providerExecuted: NotRequired[bool]
@@ -721,6 +792,7 @@ class ToolInputAvailablePart(TypedDict):
 class ToolInputStreamingPart(TypedDict):
     type: str
     toolCallId: str
+    title: NotRequired[str]
     state: NotRequired[str]
     input: NotRequired[Any]
     providerExecuted: NotRequired[bool]
@@ -731,6 +803,7 @@ class ToolInputStreamingPart(TypedDict):
 class ToolOutputAvailablePart(TypedDict):
     type: str
     toolCallId: str
+    title: NotRequired[str]
     state: NotRequired[str]
     input: NotRequired[Any]
     output: NotRequired[Any]
@@ -743,6 +816,7 @@ class ToolOutputAvailablePart(TypedDict):
 class ToolOutputDeniedPart(TypedDict):
     type: str
     toolCallId: str
+    title: NotRequired[str]
     state: NotRequired[str]
     input: NotRequired[Any]
     providerExecuted: NotRequired[bool]
@@ -754,6 +828,7 @@ class ToolOutputErrorPart(TypedDict):
     type: str
     toolCallId: str
     errorText: str
+    title: NotRequired[str]
     state: NotRequired[str]
     input: NotRequired[Any]
     rawInput: NotRequired[Any]
@@ -805,6 +880,7 @@ class TraceContext(TypedDict):
 class TraceNoteData(TypedDict):
     trace_id: str
     note: str
+    identifier: NotRequired[str]
 
 
 class TraceSpanData(TypedDict):
@@ -816,6 +892,16 @@ class TraceSpanData(TypedDict):
     status_code: str
     start_time: str
     end_time: str
+
+
+class UpdateExperimentRequestBody(TypedDict):
+    name: NotRequired[str]
+    description: NotRequired[str]
+    metadata: NotRequired[Mapping[str, Any]]
+
+
+class UpdateExperimentResponseBody(TypedDict):
+    data: Experiment
 
 
 class UpdateProjectRequestBody(TypedDict):
@@ -871,8 +957,17 @@ class ValidationError(TypedDict):
     ctx: NotRequired[Mapping[str, Any]]
 
 
+class WebAccessContext(TypedDict):
+    type: Literal["web_access"]
+    enabled: bool
+
+
 class FieldSummarizeResponse(TypedDict):
     summary: str
+
+
+class ToolCallProviderMetadata(TypedDict):
+    tool_execution_environment: Literal["client", "server"]
 
 
 class AnnotateSessionsRequestBody(TypedDict):
@@ -905,6 +1000,33 @@ class AnnotateTracesRequestBody(TypedDict):
 
 class AnnotateTracesResponseBody(TypedDict):
     data: Sequence[InsertedTraceAnnotation]
+
+
+class AssistantMessageMetadataUsage(TypedDict):
+    tokens: AssistantMessageMetadataUsageTokens
+    promptDetails: NotRequired[AssistantMessageMetadataUsageTokenDetails]
+
+
+class BuiltInProviderModelSelection(TypedDict):
+    provider: Literal[
+        "OPENAI",
+        "AZURE_OPENAI",
+        "ANTHROPIC",
+        "GOOGLE",
+        "DEEPSEEK",
+        "XAI",
+        "OLLAMA",
+        "AWS",
+        "CEREBRAS",
+        "FIREWORKS",
+        "GROQ",
+        "MOONSHOT",
+        "PERPLEXITY",
+        "TOGETHER",
+    ]
+    modelName: str
+    providerType: Literal["builtin"]
+    openaiApiType: NotRequired[Literal["chat_completions", "responses"]]
 
 
 class CategoricalAnnotationConfig(TypedDict):
@@ -941,10 +1063,6 @@ class ContinuousAnnotationConfigData(TypedDict):
     description: NotRequired[str]
     lower_bound: NotRequired[float]
     upper_bound: NotRequired[float]
-
-
-class CreateAnnotationConfigResponseBody(TypedDict):
-    data: Union[CategoricalAnnotationConfig, ContinuousAnnotationConfig, FreeformAnnotationConfig]
 
 
 class CreateExperimentResponseBody(TypedDict):
@@ -992,16 +1110,14 @@ class CreateUserResponseBody(TypedDict):
     data: Union[LocalUser, OAuth2User, LDAPUser]
 
 
-class DeleteAnnotationConfigResponseBody(TypedDict):
-    data: Union[CategoricalAnnotationConfig, ContinuousAnnotationConfig, FreeformAnnotationConfig]
-
-
 class DynamicToolApprovalRequestedPart(TypedDict):
     type: Literal["dynamic-tool"]
     toolName: str
     toolCallId: str
     input: Any
+    title: NotRequired[str]
     state: NotRequired[str]
+    providerExecuted: NotRequired[bool]
     callProviderMetadata: NotRequired[Mapping[str, Mapping[str, Any]]]
     approval: NotRequired[Union[ToolApprovalRequested, ToolApprovalResponded]]
 
@@ -1011,7 +1127,9 @@ class DynamicToolApprovalRespondedPart(TypedDict):
     toolName: str
     toolCallId: str
     input: Any
+    title: NotRequired[str]
     state: NotRequired[str]
+    providerExecuted: NotRequired[bool]
     callProviderMetadata: NotRequired[Mapping[str, Mapping[str, Any]]]
     approval: NotRequired[Union[ToolApprovalRequested, ToolApprovalResponded]]
 
@@ -1021,7 +1139,9 @@ class DynamicToolInputAvailablePart(TypedDict):
     toolName: str
     toolCallId: str
     input: Any
+    title: NotRequired[str]
     state: NotRequired[str]
+    providerExecuted: NotRequired[bool]
     callProviderMetadata: NotRequired[Mapping[str, Mapping[str, Any]]]
     approval: NotRequired[Union[ToolApprovalRequested, ToolApprovalResponded]]
 
@@ -1030,8 +1150,10 @@ class DynamicToolInputStreamingPart(TypedDict):
     type: Literal["dynamic-tool"]
     toolName: str
     toolCallId: str
+    title: NotRequired[str]
     state: NotRequired[str]
     input: NotRequired[Any]
+    providerExecuted: NotRequired[bool]
     callProviderMetadata: NotRequired[Mapping[str, Mapping[str, Any]]]
     approval: NotRequired[Union[ToolApprovalRequested, ToolApprovalResponded]]
 
@@ -1042,7 +1164,9 @@ class DynamicToolOutputAvailablePart(TypedDict):
     toolCallId: str
     input: Any
     output: Any
+    title: NotRequired[str]
     state: NotRequired[str]
+    providerExecuted: NotRequired[bool]
     callProviderMetadata: NotRequired[Mapping[str, Mapping[str, Any]]]
     preliminary: NotRequired[bool]
     approval: NotRequired[Union[ToolApprovalRequested, ToolApprovalResponded]]
@@ -1053,7 +1177,9 @@ class DynamicToolOutputDeniedPart(TypedDict):
     toolName: str
     toolCallId: str
     input: Any
+    title: NotRequired[str]
     state: NotRequired[str]
+    providerExecuted: NotRequired[bool]
     callProviderMetadata: NotRequired[Mapping[str, Mapping[str, Any]]]
     approval: NotRequired[Union[ToolApprovalRequested, ToolApprovalResponded]]
 
@@ -1064,9 +1190,32 @@ class DynamicToolOutputErrorPart(TypedDict):
     toolCallId: str
     input: Any
     errorText: str
+    title: NotRequired[str]
     state: NotRequired[str]
+    providerExecuted: NotRequired[bool]
     callProviderMetadata: NotRequired[Mapping[str, Mapping[str, Any]]]
     approval: NotRequired[Union[ToolApprovalRequested, ToolApprovalResponded]]
+
+
+class FreeformAnnotationConfig(TypedDict):
+    type: Literal["FREEFORM"]
+    name: str
+    id: str
+    description: NotRequired[str]
+    optimization_direction: NotRequired[Literal["MINIMIZE", "MAXIMIZE", "NONE"]]
+    threshold: NotRequired[float]
+    lower_bound: NotRequired[float]
+    upper_bound: NotRequired[float]
+
+
+class FreeformAnnotationConfigData(TypedDict):
+    type: Literal["FREEFORM"]
+    name: str
+    description: NotRequired[str]
+    optimization_direction: NotRequired[Literal["MINIMIZE", "MAXIMIZE", "NONE"]]
+    threshold: NotRequired[float]
+    lower_bound: NotRequired[float]
+    upper_bound: NotRequired[float]
 
 
 class GetAnnotationConfigResponseBody(TypedDict):
@@ -1120,6 +1269,15 @@ class GetViewerResponseBody(TypedDict):
 
 class HTTPValidationError(TypedDict):
     detail: NotRequired[Sequence[ValidationError]]
+
+
+class PlaygroundContext(TypedDict):
+    type: Literal["playground"]
+    recordExperiments: NotRequired[bool]
+    repetitions: NotRequired[int]
+    nextExperimentScaffold: NotRequired[PlaygroundExperimentScaffoldContext]
+    instances: NotRequired[Sequence[PlaygroundInstanceContext]]
+    evaluators: NotRequired[Sequence[PlaygroundEvaluatorContext]]
 
 
 class PromptAnthropicInvocationParametersContent(TypedDict):
@@ -1271,6 +1429,7 @@ class SpansResponseBody(TypedDict):
 class ToolApprovalRequestedPart(TypedDict):
     type: str
     toolCallId: str
+    title: NotRequired[str]
     state: NotRequired[str]
     input: NotRequired[Any]
     providerExecuted: NotRequired[bool]
@@ -1335,39 +1494,119 @@ class UpsertExperimentEvaluationResponseBody(TypedDict):
     data: UpsertExperimentEvaluationResponseBodyData
 
 
-class FieldRegenerateMessage(TypedDict):
-    id: str
-    messages: Sequence[UIMessage]
-    sessionId: str
-    trigger: NotRequired[str]
-    messageId: NotRequired[str]
-    contexts: NotRequired[
-        Sequence[
-            Union[AppContext, ProjectContext, TraceContext, AgentSpanContext, PlaygroundContext]
-        ]
-    ]
-    capabilities: NotRequired[AgentCapabilities]
-
-
-class FieldSubmitMessage(TypedDict):
-    id: str
-    messages: Sequence[UIMessage]
-    sessionId: str
-    trigger: NotRequired[str]
-    contexts: NotRequired[
-        Sequence[
-            Union[AppContext, ProjectContext, TraceContext, AgentSpanContext, PlaygroundContext]
-        ]
-    ]
-    capabilities: NotRequired[AgentCapabilities]
-
-
 class FieldSummarizeRequest(TypedDict):
     messages: Sequence[UIMessage]
+    model: Union[CustomProviderModelSelection, BuiltInProviderModelSelection]
+    ingestTraces: NotRequired[bool]
+    exportRemoteTraces: NotRequired[bool]
+
+
+class AssistantMessageMetadata(TypedDict):
+    sessionId: str
+    trace: NotRequired[AssistantMessageMetadataTraceIds]
+    usage: NotRequired[AssistantMessageMetadataUsage]
+
+
+class AssistantMetadataUIMessage(TypedDict):
+    id: str
+    role: Literal["system", "user", "assistant"]
+    parts: Sequence[
+        Union[
+            TextUIPart,
+            ReasoningUIPart,
+            ToolInputStreamingPart,
+            ToolInputAvailablePart,
+            ToolOutputAvailablePart,
+            ToolOutputErrorPart,
+            ToolApprovalRequestedPart,
+            ToolApprovalRespondedPart,
+            ToolOutputDeniedPart,
+            DynamicToolInputStreamingPart,
+            DynamicToolInputAvailablePart,
+            DynamicToolOutputAvailablePart,
+            DynamicToolOutputErrorPart,
+            DynamicToolApprovalRequestedPart,
+            DynamicToolApprovalRespondedPart,
+            DynamicToolOutputDeniedPart,
+            SourceUrlUIPart,
+            SourceDocumentUIPart,
+            FileUIPart,
+            DataUIPart,
+            StepStartUIPart,
+        ]
+    ]
+    metadata: NotRequired[AssistantMessageMetadata]
+
+
+class ChatRegenerateMessage(TypedDict):
+    id: str
+    messages: Sequence[AssistantMetadataUIMessage]
+    model: Union[CustomProviderModelSelection, BuiltInProviderModelSelection]
+    trigger: Literal["regenerate-message"]
+    messageId: NotRequired[str]
+    ingestTraces: NotRequired[bool]
+    exportRemoteTraces: NotRequired[bool]
+    contexts: NotRequired[
+        Sequence[
+            Union[
+                AppContext,
+                ProjectContext,
+                TraceContext,
+                SessionContext,
+                AgentSpanContext,
+                PlaygroundContext,
+                CodeEvaluatorContext,
+                LlmEvaluatorContext,
+                DatasetContext,
+                GraphQLContext,
+                WebAccessContext,
+                SubagentsContext,
+            ]
+        ]
+    ]
+    editPermission: NotRequired[Literal["manual", "bypass"]]
+    requestedSkills: NotRequired[Sequence[str]]
+
+
+class ChatSubmitMessage(TypedDict):
+    id: str
+    messages: Sequence[AssistantMetadataUIMessage]
+    model: Union[CustomProviderModelSelection, BuiltInProviderModelSelection]
+    trigger: Literal["submit-message"]
+    ingestTraces: NotRequired[bool]
+    exportRemoteTraces: NotRequired[bool]
+    contexts: NotRequired[
+        Sequence[
+            Union[
+                AppContext,
+                ProjectContext,
+                TraceContext,
+                SessionContext,
+                AgentSpanContext,
+                PlaygroundContext,
+                CodeEvaluatorContext,
+                LlmEvaluatorContext,
+                DatasetContext,
+                GraphQLContext,
+                WebAccessContext,
+                SubagentsContext,
+            ]
+        ]
+    ]
+    editPermission: NotRequired[Literal["manual", "bypass"]]
+    requestedSkills: NotRequired[Sequence[str]]
+
+
+class CreateAnnotationConfigResponseBody(TypedDict):
+    data: Union[CategoricalAnnotationConfig, ContinuousAnnotationConfig, FreeformAnnotationConfig]
 
 
 class CreateSpansRequestBody(TypedDict):
     data: Sequence[Span]
+
+
+class DeleteAnnotationConfigResponseBody(TypedDict):
+    data: Union[CategoricalAnnotationConfig, ContinuousAnnotationConfig, FreeformAnnotationConfig]
 
 
 class GetSessionResponseBody(TypedDict):

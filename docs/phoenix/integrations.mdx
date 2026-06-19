@@ -35,6 +35,9 @@ Phoenix offers several types of integrations to support your AI development work
   <Card title="Span Processors" icon="arrows-rotate" href="#span-processors">
     Convert traces from other instrumentation libraries to the OpenInference format.
   </Card>
+  <Card title="Sandboxes" icon="cube" href="#sandboxes">
+    Run code evaluators in hosted sandbox providers with kernel-level isolation.
+  </Card>
 </CardGroup>
 
 ---
@@ -93,6 +96,7 @@ Phoenix captures detailed traces from your AI applications, giving you visibilit
       <Card title="TanStack AI" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/tanstack-ai-integration.png" href="/docs/phoenix/integrations/typescript/tanstack-ai" />
       <Card title="BeeAI" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/9de53658-image.avif" href="/docs/phoenix/integrations/typescript/beeai" />
       <Card title="Claude Agent SDK" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/5d0ed01c-image.avif" href="/docs/phoenix/integrations/typescript/claude-agent-sdk" />
+      <Card title="OpenAI Agents SDK" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/ae376d63-image.avif" href="/docs/phoenix/integrations/typescript/openai-agents" />
       <Card title="MCP" href="/docs/phoenix/integrations/typescript/mcp" icon="plug" description="MCP tracing integration"/>
     </CardGroup>
   </Tab>
@@ -101,6 +105,13 @@ Phoenix captures detailed traces from your AI applications, giving you visibilit
       <Card title="LangChain4j" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/f1e5c9e9-image.avif" href="/docs/phoenix/integrations/java/langchain4j" />
       <Card title="Spring AI" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/spring-ai.png" href="/docs/phoenix/integrations/java/springai" />
       <Card title="Arconia" img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-tracing.jpeg" href="/docs/phoenix/integrations/java/arconia" />
+    </CardGroup>
+  </Tab>
+  <Tab title="Go" icon="golang">
+    <CardGroup cols={4}>
+      <Card title="OpenAI Go SDK" href="/docs/phoenix/integrations/llm-providers/openai/openai-go-sdk" icon="robot" description="OpenInference Go for openai/openai-go"/>
+      <Card title="Anthropic SDK Go" href="/docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-go" icon="robot" description="OpenInference Go for anthropic-sdk-go"/>
+      <Card title="Gemini Go SDK" href="/docs/phoenix/integrations/llm-providers/google-gen-ai/gemini-go-sdk" icon="robot" description="OTel GenAI conventions for google.golang.org/genai"/>
     </CardGroup>
   </Tab>
 </Tabs>
@@ -172,5 +183,18 @@ Normalize and convert data from other instrumentation libraries by adding span p
 <CardGroup cols={3}>
   <Card title="OpenLIT" href="https://pypi.org/project/openinference-instrumentation-openlit/" icon="arrows-rotate" description="OpenLIT span processor"/>
   <Card title="OpenLLMetry (Traceloop)" href="https://pypi.org/project/openinference-instrumentation-openllmetry/" icon="arrows-rotate" description="OpenLLMetry span processor"/>
+</CardGroup>
+
+---
+
+## Sandboxes
+
+Run Phoenix [code evaluators](/docs/phoenix/evaluation/server-evals/code-evaluators) in hosted sandbox providers for kernel-level isolation, runtime dependency installation, and opt-in outbound network access. Configure providers from [Settings → Sandboxes](/docs/phoenix/settings/sandboxes).
+
+<CardGroup cols={4}>
+  <Card title="E2B" href="/docs/phoenix/integrations/sandboxes/e2b" icon="cube" description="Hosted micro-VMs for AI-generated code"/>
+  <Card title="Daytona" href="/docs/phoenix/integrations/sandboxes/daytona" icon="cube" description="Managed dev sandboxes with snapshot startup"/>
+  <Card title="Vercel Sandbox" href="/docs/phoenix/integrations/sandboxes/vercel" icon="cube" description="Ephemeral compute on Vercel infrastructure"/>
+  <Card title="Modal" href="/docs/phoenix/integrations/sandboxes/modal" icon="cube" description="Serverless containers, Python-first"/>
 </CardGroup>
 

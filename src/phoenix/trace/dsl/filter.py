@@ -188,6 +188,7 @@ class SpanFilter:
             eval(
                 self.compiled,
                 {
+                    "__builtins__": {},
                     **_NAMES,
                     **self._aliased_annotation_attributes,
                     "not_": sqlalchemy.not_,
@@ -246,6 +247,32 @@ class SpanFilter:
         return stmt
 
 
+_VALID_PROJECTION_NODE_TYPES: tuple[type, ...] = (
+    ast.Expression,
+    ast.Attribute,
+    ast.Subscript,
+    ast.Name,
+    ast.Constant,
+    ast.List,
+    ast.Tuple,
+    ast.Load,
+)
+
+
+def _validate_projection_expression(expression: ast.Expression) -> None:
+    """
+    Reject any AST construct that isn't a simple attribute/subscript lookup.
+    Projection keys are paths like ``name``, ``output.value``,
+    ``attributes['key']``, or ``attributes[['a','b']]`` — never function calls,
+    operators, comprehensions, lambdas, or f-strings.
+    """
+    if not isinstance(expression, ast.Expression):
+        raise SyntaxError(f"invalid projection: {ast.unparse(expression)}")
+    for node in ast.walk(expression.body):
+        if not isinstance(node, _VALID_PROJECTION_NODE_TYPES):
+            raise SyntaxError(f"invalid projection: {ast.unparse(node)}")
+
+
 @dataclass(frozen=True)
 class Projector:
     expression: str
@@ -256,6 +283,7 @@ class Projector:
         if not (source := self.expression):
             raise ValueError("missing expression")
         root = ast.parse(source, mode="eval")
+        _validate_projection_expression(root)
         translated = _ProjectionTranslator(source).visit(root)
         ast.fix_missing_locations(translated)
         compiled = compile(translated, filename="", mode="eval")
@@ -265,12 +293,30 @@ class Projector:
     def __call__(self) -> sqlalchemy.SQLColumnExpression[typing.Any]:
         return typing.cast(
             sqlalchemy.SQLColumnExpression[typing.Any],
-            eval(self.compiled, {**_NAMES}),
+            eval(self.compiled, {"__builtins__": {}, **_NAMES}),
         )
 
 
 def _is_string_constant(node: typing.Any) -> TypeGuard[ast.Constant]:
     return isinstance(node, ast.Constant) and isinstance(node.value, str)
+
+
+def _is_span_kind(node: typing.Any) -> TypeGuard[ast.Name]:
+    return isinstance(node, ast.Name) and node.id == "span_kind"
+
+
+def _convert_to_uppercase(node: ast.expr) -> ast.expr:
+    """Converts constants and lists/ tuples of constants to uppercase."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return ast.Constant(value=node.value.upper(), kind=node.kind)
+    if isinstance(node, (ast.List, ast.Tuple)):
+        new_elts = [_convert_to_uppercase(elt) for elt in node.elts]
+        if isinstance(node, ast.List):
+            return ast.List(elts=new_elts, ctx=node.ctx)
+        if isinstance(node, ast.Tuple):
+            return ast.Tuple(elts=new_elts, ctx=node.ctx)
+        assert_never(node)
+    return node
 
 
 def _is_float_constant(node: typing.Any) -> TypeGuard[ast.Constant]:
@@ -475,6 +521,10 @@ class _FilterTranslator(_ProjectionTranslator):
                 left = comparator
             return ast.Call(func=ast.Name(id="and_", ctx=ast.Load()), args=args, keywords=[])
         left, op, right = self.visit(node.left), node.ops[0], self.visit(node.comparators[0])
+        if _is_span_kind(left):
+            right = _convert_to_uppercase(right)
+        elif _is_span_kind(right):
+            left = _convert_to_uppercase(left)
         if _is_subscript(left, "attributes"):
             left = (
                 _as_bool_attribute(left) if _is_bool_constant(right) else _cast_as("String", left)

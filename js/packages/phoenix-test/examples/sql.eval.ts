@@ -11,7 +11,7 @@
  *   OPENAI_API_KEY=...
  *
  * Without those, the suite still runs locally; sync to Phoenix is skipped
- * when `PHOENIX_TEST_TRACKING=false`.
+ * when `PHOENIX_TEST_DRY_RUN=true`.
  *
  * NOTE: this file demonstrates the API only — the imports below are not
  * dependencies of `@arizeai/phoenix-test` itself. Install whichever LLM

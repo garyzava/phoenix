@@ -58,6 +58,7 @@ tests/unit/server/api/
 |------|-----------|
 | Adding or modifying a mutation, type, subscription, or input | `references/graphql-patterns.md` |
 | Writing or modifying tests | `references/test-patterns.md` |
+| Writing tests for code that emits OpenInference spans (VCR cassettes, span attribute assertions) | `references/llm-trace-tests.md` |
 | Adding a migration or modifying database models | `references/database-patterns.md` |
 
 ## Hard Rules
@@ -68,6 +69,16 @@ tests/unit/server/api/
   bypass the `make check-graphql-permissions` CI guard and are reachable
   unauthenticated by default — this has been exploited as an SSRF vector. See
   `references/graphql-patterns.md` → "Query vs Mutation".
+
+## Naming
+
+- **Avoid acronyms and single/double-letter abbreviations for local variables.**
+  Prefer the full noun: `session` / `project_session` over `ps`, `trace` over `t`,
+  `example` / `dataset_example` over `de`. The cost of a longer identifier is trivial; the
+  cost of having to mentally expand an acronym while reading unfamiliar code is
+  not.
+- Established domain acronyms used in the codebase (`db`, `gql`, `otel`, `llm`)
+  are fine — they're vocabulary, not abbreviations of local nouns.
 
 ## Docstrings
 

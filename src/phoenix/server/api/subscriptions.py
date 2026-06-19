@@ -27,6 +27,7 @@ from phoenix.db.helpers import (
     insert_experiment_with_examples_snapshot,
 )
 from phoenix.db.types.experiment_config import PlaygroundConfig
+from phoenix.db.types.identifier import Identifier
 from phoenix.server.api.auth import IsLocked, IsNotReadOnly, IsNotViewer
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import NotFound
@@ -83,24 +84,25 @@ async def _stream_single_chat_completion(
     span_cost_calculator: SpanCostCalculator,
     otel_context: OtelContext,
 ) -> ChatStream:
-    messages = prompt_chat_template_to_playground_messages(input.prompt_version.template.to_orm())
-    if template_options := input.template:
-        messages = formatted_messages(
-            messages=messages,
-            template_format=template_options.format,
-            template_variables=cast(Mapping[str, Any], template_options.variables),
-        )
-    invocation_parameters = input.prompt_version.invocation_parameters.to_orm()
-
-    tools = input.prompt_version.tools.to_orm() if input.prompt_version.tools else None
-    response_format = (
-        input.prompt_version.response_format.to_orm()
-        if input.prompt_version.response_format
-        else None
-    )
-
     tracer = Tracer(span_cost_calculator=span_cost_calculator)
     try:
+        messages = prompt_chat_template_to_playground_messages(
+            input.prompt_version.template.to_orm()
+        )
+        if template_options := input.template:
+            messages = formatted_messages(
+                messages=messages,
+                template_format=template_options.format,
+                template_variables=cast(Mapping[str, Any], template_options.variables),
+            )
+        invocation_parameters = input.prompt_version.invocation_parameters.to_orm()
+        tools = input.prompt_version.tools.to_orm() if input.prompt_version.tools else None
+        response_format = (
+            input.prompt_version.response_format.to_orm()
+            if input.prompt_version.response_format
+            else None
+        )
+
         async for chunk in llm_client.chat_completion_create(
             messages=messages,
             tools=tools,
@@ -511,7 +513,7 @@ async def _as_coroutine(iterable: AsyncIterator[GenericType]) -> GenericType:
     return await iterable.__anext__()
 
 
-def _default_playground_experiment_name(prompt_name: Optional[str] = None) -> str:
+def _default_playground_experiment_name(prompt_name: Optional[Identifier] = None) -> str:
     name = "playground-experiment"
     if prompt_name:
         name = f"{name} prompt:{prompt_name}"

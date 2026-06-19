@@ -1,5 +1,7 @@
 import logging
 from collections import defaultdict
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from threading import Lock
@@ -8,6 +10,7 @@ from typing import Callable, Optional, Sequence
 import wrapt
 from openinference.semconv.resource import ResourceAttributes
 from openinference.semconv.trace import OpenInferenceSpanKindValues, SpanAttributes
+from opentelemetry import context as otel_context
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import ReadableSpan, SpanLimits, TracerProvider
 from opentelemetry.sdk.trace.export import (
@@ -26,9 +29,22 @@ from phoenix.db import models
 from phoenix.db.insertion.helpers import should_calculate_span_cost
 from phoenix.server.daemons.span_cost_calculator import SpanCostCalculator
 from phoenix.server.telemetry import normalize_http_collector_endpoint
-from phoenix.trace.attributes import get_attribute_value, unflatten
+from phoenix.trace.attributes import get_attribute_value, load_json_strings, unflatten
 
 logger = logging.getLogger(__name__)
+
+
+@contextmanager
+def detached_otel_context() -> Iterator[None]:
+    """Hide the ambient OpenTelemetry context so that spans started inside the
+    block become roots (i.e. they have no parent), rather than children of
+    whatever span happens to be current — typically an ASGI/FastAPI
+    server-request span that is not exported with the Phoenix-agents trace."""
+    token = otel_context.attach(otel_context.Context())
+    try:
+        yield
+    finally:
+        otel_context.detach(token)
 
 
 class _BufferedSpanExporter(SpanExporter):
@@ -132,6 +148,10 @@ class Tracer(wrapt.ObjectProxy):  # type: ignore[misc]
         tracer = provider.get_tracer(__name__)
         super().__init__(tracer)
 
+    @property
+    def tracer_provider(self) -> TracerProvider:
+        return self._self_provider
+
     def get_db_traces(self, *, project_id: int) -> list[models.Trace]:
         """
         Builds in-memory models.Trace objects from captured spans without persisting them.
@@ -161,9 +181,12 @@ class Tracer(wrapt.ObjectProxy):  # type: ignore[misc]
 
         db_spans_by_trace_id: defaultdict[int, list[models.Span]] = defaultdict(list)
         db_span_costs_by_trace_id: defaultdict[int, list[models.SpanCost]] = defaultdict(list)
+        session_id_by_trace_id: dict[int, str] = {}
 
         for otel_span in otel_spans:
-            trace_id = otel_span.get_span_context().trace_id  # type: ignore[no-untyped-call]
+            span_context = otel_span.get_span_context()
+            assert span_context is not None
+            trace_id = span_context.trace_id
             db_span = _get_db_span(otel_span=otel_span)
             db_span_cost = _get_db_span_cost(
                 db_span=db_span,
@@ -173,8 +196,16 @@ class Tracer(wrapt.ObjectProxy):  # type: ignore[misc]
             db_spans_by_trace_id[trace_id].append(db_span)
             if db_span_cost:
                 db_span_costs_by_trace_id[trace_id].append(db_span_cost)
+            if trace_id not in session_id_by_trace_id:
+                session_id_value = get_attribute_value(
+                    db_span.attributes, SpanAttributes.SESSION_ID
+                )
+                session_id = str(session_id_value).strip() if session_id_value is not None else ""
+                if session_id:
+                    session_id_by_trace_id[trace_id] = session_id
 
         db_traces = []
+        project_sessions_by_session_id: dict[str, models.ProjectSession] = {}
         for trace_id in db_spans_by_trace_id:
             db_spans = db_spans_by_trace_id[trace_id]
             db_span_costs = db_span_costs_by_trace_id[trace_id]
@@ -189,6 +220,23 @@ class Tracer(wrapt.ObjectProxy):  # type: ignore[misc]
             )
             db_trace.spans = db_spans  # explicitly set relationship to avoid lazy load
             db_trace.span_costs = db_span_costs  # explicitly set relationship to avoid lazy load
+            trace_session_id = session_id_by_trace_id.get(trace_id)
+            if trace_session_id is not None:
+                project_session = project_sessions_by_session_id.get(trace_session_id)
+                if project_session is None:
+                    project_session = models.ProjectSession(
+                        session_id=trace_session_id,
+                        project_id=project_id,
+                        start_time=db_trace.start_time,
+                        end_time=db_trace.end_time,
+                    )
+                    project_sessions_by_session_id[trace_session_id] = project_session
+                else:
+                    if db_trace.start_time < project_session.start_time:
+                        project_session.start_time = db_trace.start_time
+                    if project_session.end_time < db_trace.end_time:
+                        project_session.end_time = db_trace.end_time
+                db_trace.project_session = project_session
             db_traces.append(db_trace)
 
         return db_traces
@@ -227,7 +275,9 @@ def _get_db_span(
     *,
     otel_span: ReadableSpan,
 ) -> models.Span:
-    span_id = format_span_id(otel_span.get_span_context().span_id)  # type: ignore[no-untyped-call]
+    span_context = otel_span.get_span_context()
+    assert span_context is not None
+    span_id = format_span_id(span_context.span_id)
     parent_id: str | None = None
     if otel_span.parent is not None:
         parent_id = format_span_id(otel_span.parent.span_id)
@@ -239,7 +289,9 @@ def _get_db_span(
 
     attributes = {}
     if otel_span.attributes:
-        attributes = unflatten(otel_span.attributes.items())
+        # Mirror OTLP ingestion: decode JSON-string attributes before unflattening
+        # so the UI renders them as objects rather than escaped strings.
+        attributes = unflatten(load_json_strings(otel_span.attributes.items()))
 
     span_kind_attribute_value = get_attribute_value(
         attributes, SpanAttributes.OPENINFERENCE_SPAN_KIND
@@ -325,10 +377,11 @@ def _get_cumulative_counts(spans: Sequence[models.Span]) -> list[CumulativeCount
             if span.parent_id not in parent_to_children_ids:
                 parent_to_children_ids[span.parent_id] = []
             parent_to_children_ids[span.parent_id].append(span.span_id)
+        is_llm_span = (span.span_kind or "").upper() == "LLM"
         counts_by_span_id[span.span_id] = CumulativeCount(
             errors=int(span.status_code == "ERROR"),
-            prompt_tokens=span.llm_token_count_prompt or 0,
-            completion_tokens=span.llm_token_count_completion or 0,
+            prompt_tokens=(span.llm_token_count_prompt or 0) if is_llm_span else 0,
+            completion_tokens=(span.llm_token_count_completion or 0) if is_llm_span else 0,
         )
 
     # iterative post-order traversal

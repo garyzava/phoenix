@@ -1,9 +1,9 @@
+import { ENV_PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES } from "@arizeai/phoenix-config";
 import { cancel, confirm, isCancel } from "@clack/prompts";
 
 import { ExitCode, InvalidArgumentError } from "./exitCodes.js";
 
-export const ENV_PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES =
-  "PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES";
+export { ENV_PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES };
 
 /**
  * Prompt the user with a yes/no question.

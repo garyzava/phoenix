@@ -42,13 +42,17 @@ export const EditBuiltInEvaluatorDialogContent = ({
     <DialogContent>
       <DialogHeader>
         <DialogTitle>
-          {mode === "create" ? "Create Evaluator" : "Edit Evaluator"}
+          {mode === "create"
+            ? "Create Built-in Code Evaluator"
+            : "Edit Built-in Code Evaluator"}
         </DialogTitle>
         <DialogTitleExtra>
           <Button slot="close" isDisabled={isSubmitting}>
             Cancel
           </Button>
           <Button
+            data-testid="builtin-evaluator-form-submit-button"
+            data-mode={mode}
             variant="primary"
             isDisabled={isSubmitting}
             isPending={isSubmitting}

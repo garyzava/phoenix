@@ -40,17 +40,34 @@ export function getAttachmentLabel(data: AttachmentData): string {
   );
 }
 
+/**
+ * Optional secondary detail for an attachment (e.g. a context's trace id or
+ * filter condition), used by `<AttachmentInfo>`. Only context attachments
+ * carry a detail today.
+ */
+export function getAttachmentDetail(data: AttachmentData): string | undefined {
+  return data.type === "context" ? data.detail : undefined;
+}
+
 /** Default icon for a context category, used when no `data.icon` is set. */
 function getContextCategoryIcon(category: string | undefined): ReactNode {
   switch (category) {
     case "project":
-      return <Icon svg={<Icons.GridOutline />} />;
+      return <Icon svg={<Icons.Trace />} />;
     case "trace":
       return <Icon svg={<Icons.Trace />} />;
+    case "session":
+      return <Icon svg={<Icons.MessageSquareOutline />} />;
     case "span":
       return <Icon svg={<Icons.WorkflowOutline />} />;
     case "span_filter":
       return <Icon svg={<Icons.FunnelOutline />} />;
+    case "dataset":
+      return <Icon svg={<Icons.DatabaseOutline />} />;
+    case "playground":
+      return <Icon svg={<Icons.PlayCircleOutline />} />;
+    case "code_evaluator":
+      return <Icon svg={<Icons.EditOutline />} />;
     default:
       return <Icon svg={<Icons.InfoOutline />} />;
   }

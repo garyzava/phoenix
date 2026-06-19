@@ -36,6 +36,12 @@ from phoenix.config import (
 from phoenix.db import models
 from phoenix.db.constants import DEFAULT_PROJECT_TRACE_RETENTION_POLICY_ID
 from phoenix.db.enums import ENUM_COLUMNS
+from phoenix.db.types.annotation_configs import (
+    AnnotationType,
+    CategoricalAnnotationConfig,
+    CategoricalAnnotationValue,
+    OptimizationDirection,
+)
 from phoenix.db.types.trace_retention import (
     MaxDaysRule,
     TraceRetentionCronExpression,
@@ -45,6 +51,8 @@ from phoenix.server.email.types import WelcomeEmailSender
 from phoenix.server.types import DbSessionFactory
 
 logger = logging.getLogger(__name__)
+
+USER_FEEDBACK_ANNOTATION_NAME = "user_feedback"
 
 
 class Facilitator:
@@ -73,6 +81,8 @@ class Facilitator:
             _ensure_default_project_trace_retention_policy,
             _ensure_model_costs,
             _ensure_builtin_evaluators,
+            _ensure_user_feedback_annotation_config,
+            _ensure_sandbox_providers,
             _delete_expired_childless_records,
         ):
             await fn(self._db)
@@ -162,6 +172,37 @@ async def _get_system_user_id(db: DbSessionFactory) -> None:
     if system_user_id is None:
         raise ValueError("System user not found in database")
     config.SYSTEM_USER_ID = system_user_id
+
+
+async def _ensure_user_feedback_annotation_config(db: DbSessionFactory) -> None:
+    """
+    Ensure the app-owned user feedback annotation config exists.
+
+    Existing configs named "user_feedback" are left unchanged so startup is idempotent and
+    does not overwrite user data if a deployment already has a config with that name.
+    """
+    async with db() as session:
+        existing_config_id = await session.scalar(
+            sa.select(models.AnnotationConfig.id).where(
+                models.AnnotationConfig.name == USER_FEEDBACK_ANNOTATION_NAME
+            )
+        )
+        if existing_config_id is not None:
+            return
+        session.add(
+            models.AnnotationConfig(
+                name=USER_FEEDBACK_ANNOTATION_NAME,
+                config=CategoricalAnnotationConfig(
+                    type=AnnotationType.CATEGORICAL.value,
+                    description="User feedback labels for traces.",
+                    optimization_direction=OptimizationDirection.MAXIMIZE,
+                    values=[
+                        CategoricalAnnotationValue(label="positive", score=1.0),
+                        CategoricalAnnotationValue(label="negative", score=0.0),
+                    ],
+                ),
+            )
+        )
 
 
 async def _ensure_admins(
@@ -474,6 +515,7 @@ async def _ensure_model_costs(db: DbSessionFactory) -> None:
             # Remove model from built_in_models dict (for cleanup tracking)
             # or create new model if not found
             model = built_in_models.pop(model_data["name"], None)
+            is_existing_model = model is not None
             if model is None:
                 # Create new built-in model from manifest data
                 model = models.GenerativeModel(
@@ -494,6 +536,7 @@ async def _ensure_model_costs(db: DbSessionFactory) -> None:
                 _TokenTypeKey(token_price.token_type, token_price.is_prompt): token_price
                 for token_price in model.token_prices
             }
+            token_prices_changed = False
 
             # Synchronize token prices for all supported token types
             for manifest_token_price in model_data["token_prices"]:
@@ -514,14 +557,20 @@ async def _ensure_model_costs(db: DbSessionFactory) -> None:
                         base_rate=base_rate,
                     )
                     model.token_prices.append(token_price)
+                    token_prices_changed = True
                 elif token_price.base_rate != base_rate:
                     # Update existing price if rate has changed
                     token_price.base_rate = base_rate
+                    token_prices_changed = True
 
             # Remove any token prices that are no longer in the manifest
             # These are prices that weren't popped from the token_prices dict above
             for token_price in existing_token_prices.values():
                 model.token_prices.remove(token_price)
+                token_prices_changed = True
+
+            if is_existing_model and token_prices_changed:
+                model.updated_at = datetime.now(timezone.utc)
 
     # Clean up built-in models that are no longer in the manifest
     # These are models that weren't popped from built_in_models dict above
@@ -537,6 +586,21 @@ async def _ensure_model_costs(db: DbSessionFactory) -> None:
             .where(models.GenerativeModel.id.in_([m.id for m in remaining_models]))
             .where(~sa.exists().where(models.GenerativeModel.id == models.SpanCost.model_id))
         )
+
+
+async def _ensure_sandbox_providers(db: DbSessionFactory) -> None:
+    """Seed sandbox provider rows. Idempotent."""
+    from phoenix.server.sandbox import SANDBOX_ADAPTER_METADATA  # noqa: PLC0415
+    from phoenix.server.sandbox.sync import (  # noqa: PLC0415
+        sync_languages,
+        sync_sandbox_default_configs,
+        sync_sandbox_providers,
+    )
+
+    async with db() as session:
+        await sync_languages(session)
+        await sync_sandbox_providers(session, SANDBOX_ADAPTER_METADATA)
+        await sync_sandbox_default_configs(session, SANDBOX_ADAPTER_METADATA)
 
 
 async def _ensure_builtin_evaluators(db: DbSessionFactory) -> None:

@@ -599,7 +599,7 @@ export const darkThemeCSS = css`
     --global-color-success-700: rgba(var(--global-color-success-rgb), 0.7);
     --global-color-success-500: rgba(var(--global-color-success-rgb), 0.5);
     --global-color-success-100: rgba(var(--global-color-success-rgb), 0.1);
-    --global-color-warning-rgb: var(--global-color-yellow-800-rgb);
+    --global-color-warning-rgb: var(--global-color-orange-1000-rgb);
     --global-color-warning: rgb(var(--global-color-warning-rgb));
     --global-color-warning-900: rgba(var(--global-color-warning-rgb), 0.9);
     --global-color-warning-700: rgba(var(--global-color-warning-rgb), 0.7);
@@ -868,11 +868,11 @@ export const lightThemeCSS = css`
     --global-color-success-700: rgba(0, 143, 93, 0.7);
     --global-color-success-500: rgba(0, 143, 93, 0.5);
     --global-color-success-100: rgba(0, 143, 93, 0.1);
-    // yellow-800: #9b7800
-    --global-color-warning: var(--global-color-yellow-800);
-    --global-color-warning-900: rgba(155, 120, 0, 0.9);
-    --global-color-warning-700: rgba(155, 120, 0, 0.7);
-    --global-color-warning-500: rgba(155, 120, 0, 0.5);
+    // orange-700: #e46f00
+    --global-color-warning: var(--global-color-orange-700);
+    --global-color-warning-900: rgba(228, 111, 0, 0.9);
+    --global-color-warning-700: rgba(228, 111, 0, 0.7);
+    --global-color-warning-500: rgba(228, 111, 0, 0.5);
     // orange-600: #f68511
     --global-color-severe: var(--global-color-orange-600);
     --global-color-severe-900: rgba(246, 133, 17, 0.9);
@@ -928,18 +928,29 @@ const baseTokensCSS = (theme: Theme) => css`
 
     --highlight-foreground: var(--global-text-color-900);
     --highlight-background: var(--global-color-primary-100);
+    /* The actively-edited field: white text on a strong brand blue, used to
+       mark the segment the user is currently editing (e.g. a focused date
+       segment). The blue ramp is inverted between themes (blue-500 is a dark
+       blue in dark mode but a pale tint in light mode), so each theme picks
+       the step that keeps white text legible rather than pinning a single
+       ramp value. */
+    --field-editing-foreground: var(--global-static-color-white-900);
+    --field-editing-background: ${theme === "dark"
+      ? "var(--global-color-blue-500)"
+      : "var(--global-color-blue-900)"};
     --hover-background: var(--global-color-gray-100);
     --focus-ring-color: var(--global-color-primary-500);
+    --focus-ring-offset: var(--global-dimension-static-size-25);
 
     --text-color-placeholder: var(--global-color-gray-400);
 
-    --global-overlay-shadow-color: ${
-      theme === "dark" ? "rgba(0, 0, 0, 0.8)" : "rgba(0, 0, 0, 0.1)"
-    };
+    --global-overlay-shadow-color: ${theme === "dark"
+      ? "rgba(0, 0, 0, 0.8)"
+      : "rgba(0, 0, 0, 0.1)"};
 
-    --global-overlay-backdrop-color: ${
-      theme === "dark" ? "rgba(0, 0, 0, 0.8)" : "rgba(0, 0, 0, 0.4)"
-    };
+    --global-overlay-backdrop-color: ${theme === "dark"
+      ? "rgba(0, 0, 0, 0.8)"
+      : "rgba(0, 0, 0, 0.4)"};
   }
 `;
 
@@ -1007,9 +1018,9 @@ const checkboxCSS = (theme: Theme) => css`
 const disclosureCSS = (theme: Theme) => css`
   :root,
   .theme--${theme} {
-    --global-disclosure-background-color-active: ${
-      theme === "dark" ? "rgba(255, 255, 255, 0.07)" : "rgba(0, 0, 0, 0.03)"
-    };
+    --global-disclosure-background-color-active: ${theme === "dark"
+      ? "rgba(255, 255, 255, 0.07)"
+      : "rgba(0, 0, 0, 0.03)"};
   }
 `;
 
@@ -1026,16 +1037,12 @@ const cardCSS = (theme: Theme) => css`
   .theme--${theme} {
     --global-card-border-color: var(--global-border-color-default);
     --global-card-header-height: 46px;
-    --global-card-header-background-color: ${
-      theme === "light"
-        ? "var(--global-color-gray-100)"
-        : "var(--global-color-gray-75)"
-    };
-    --global-card-header-background-color-hover: ${
-      theme === "light"
-        ? "var(--global-color-gray-200)"
-        : "var(--global-color-gray-100)"
-    };
+    --global-card-header-background-color: ${theme === "light"
+      ? "var(--global-color-gray-100)"
+      : "var(--global-color-gray-75)"};
+    --global-card-header-background-color-hover: ${theme === "light"
+      ? "var(--global-color-gray-200)"
+      : "var(--global-color-gray-100)"};
   }
 `;
 
@@ -1043,7 +1050,7 @@ const toolCallCSS = (theme: Theme) => css`
   :root,
   .theme--${theme} {
     --tool-call-border-color: var(--global-card-border-color);
-    --tool-call-border-color-hover: var(--global-color-gray-200);
+    --tool-call-border-color-hover: var(--global-color-gray-300);
     --tool-call-background-color: var(--global-color-gray-100);
     --tool-call-header-background-color: var(
       --global-card-header-background-color
@@ -1056,6 +1063,7 @@ const toolCallCSS = (theme: Theme) => css`
     --tool-call-title-color: var(--global-text-color-700);
     --tool-call-secondary-color: var(--global-text-color-400);
     --tool-call-error-color: var(--global-color-danger-700);
+    --tool-call-quiet-color: var(--global-text-color-500);
   }
 `;
 
@@ -1139,7 +1147,7 @@ const resizeHandleCSS = (theme: Theme) => css`
   :root,
   .theme--${theme} {
     --global-resize-handle-background-color: var(--global-border-color-default);
-    --global-resize-handle-indicator-color-hover: var(--global-color-primary);
+    --global-resize-handle-indicator-color-hover: var(--global-color-gray-600);
   }
 `;
 
@@ -1180,12 +1188,6 @@ const borderAndGridCSS = (theme: Theme) => css`
   .theme--${theme} {
     --global-border-size-thin: var(--global-dimension-static-size-10);
     --global-border-size-thick: var(--global-dimension-static-size-25);
-    --global-border-size-thicker: var(--global-dimension-static-size-50);
-    --global-border-size-thickest: var(--global-dimension-static-size-100);
-    --global-border-offset-thin: var(--global-dimension-static-size-25);
-    --global-border-offset-thick: var(--global-dimension-static-size-50);
-    --global-border-offset-thicker: var(--global-dimension-static-size-100);
-    --global-border-offset-thickest: var(--global-dimension-static-size-200);
     --global-grid-baseline: var(--global-dimension-static-size-100);
     --global-grid-gutter-xsmall: var(--global-dimension-static-size-200);
     --global-grid-gutter-small: var(--global-dimension-static-size-300);
@@ -1329,12 +1331,7 @@ const appGlobalStylesCSS = css`
 
   :root,
   .theme {
-    --section-background-color: #2f353d;
-
     /* An item is a typically something in a list */
-    --item-background-color: #1d2126;
-    --item-border-color: #282e35;
-
     --font-weight-heavy: 600;
 
     --gradient-bar-height: 8px;
@@ -1394,17 +1391,34 @@ const codeMirrorOverridesCSS = css`
 
 const chartCSS = css`
   .theme {
-    --chart-cartesian-grid-stroke-color: var(--global-color-gray-300);
+    --chart-cartesian-grid-stroke-color: rgba(
+      var(--global-color-gray-500-rgb),
+      0.24
+    );
     --chart-axis-stroke-color: var(--global-color-gray-300);
     --chart-axis-text-color: var(--global-text-color-700);
     --chart-axis-label-color: var(--global-text-color-700);
     --chart-legend-text-color: var(--global-text-color-900);
+    --chart-time-range-brush-fill-color: var(--global-color-primary-100);
+    --chart-empty-state-overlay-background-color: rgba(
+      var(--global-color-gray-75-rgb),
+      0.84
+    );
+    --chart-empty-state-text-color: var(--global-text-color-500);
   }
   .theme--dark {
-    --chart-tooltip-cursor-fill-color: rgba(255, 255, 255, 0.2);
+    --chart-tooltip-cursor-fill-color: rgba(255, 255, 255, 0.05);
+    --chart-empty-state-text-color: var(--global-text-color-700);
   }
   .theme--light {
-    --chart-tooltip-cursor-fill-color: rgba(0, 0, 0, 0.05);
+    --chart-tooltip-cursor-fill-color: rgba(0, 0, 0, 0.02);
+  }
+  .recharts-surface:focus:not(:focus-visible) {
+    outline: none;
+  }
+  .recharts-surface:focus-visible {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
   }
 `;
 

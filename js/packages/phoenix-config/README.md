@@ -31,16 +31,26 @@ npm install @arizeai/phoenix-config
 
 ## Environment Variables
 
-| Variable                     | Constant                         | Description                                                  |
-| ---------------------------- | -------------------------------- | ------------------------------------------------------------ |
-| `PHOENIX_HOST`               | `ENV_PHOENIX_HOST`               | Phoenix server host URL (e.g. `http://localhost:6006`)       |
-| `PHOENIX_API_KEY`            | `ENV_PHOENIX_API_KEY`            | API key for Phoenix authentication                           |
-| `PHOENIX_CLIENT_HEADERS`     | `ENV_PHOENIX_CLIENT_HEADERS`     | JSON-encoded custom headers for client requests              |
-| `PHOENIX_COLLECTOR_ENDPOINT` | `ENV_PHOENIX_COLLECTOR_ENDPOINT` | OTel collector endpoint URL                                  |
-| `PHOENIX_PORT`               | `ENV_PHOENIX_PORT`               | Phoenix HTTP port (integer)                                  |
-| `PHOENIX_GRPC_PORT`          | `ENV_PHOENIX_GRPC_PORT`          | Phoenix gRPC port for OpenTelemetry (integer)                |
-| `PHOENIX_PROJECT`            | `ENV_PHOENIX_PROJECT`            | Default project name for project-scoped operations           |
-| `PHOENIX_LOG_LEVEL`          | `ENV_PHOENIX_LOG_LEVEL`          | Log verbosity: `debug`, `info`, `warn`, `error`, or `silent` |
+| Variable                                 | Constant                                     | Description                                                  |
+| ---------------------------------------- | -------------------------------------------- | ------------------------------------------------------------ |
+| `PHOENIX_HOST`                           | `ENV_PHOENIX_HOST`                           | Phoenix server host URL (e.g. `http://localhost:6006`)       |
+| `PHOENIX_API_KEY`                        | `ENV_PHOENIX_API_KEY`                        | API key for Phoenix authentication                           |
+| `PHOENIX_CLIENT_HEADERS`                 | `ENV_PHOENIX_CLIENT_HEADERS`                 | JSON-encoded custom headers for client requests              |
+| `PHOENIX_COLLECTOR_ENDPOINT`             | `ENV_PHOENIX_COLLECTOR_ENDPOINT`             | OTel collector endpoint URL                                  |
+| `PHOENIX_PORT`                           | `ENV_PHOENIX_PORT`                           | Phoenix HTTP port (integer)                                  |
+| `PHOENIX_GRPC_PORT`                      | `ENV_PHOENIX_GRPC_PORT`                      | Phoenix gRPC port for OpenTelemetry (integer)                |
+| `PHOENIX_PROJECT`                        | `ENV_PHOENIX_PROJECT`                        | Default project name for project-scoped operations           |
+| `PHOENIX_LOG_LEVEL`                      | `ENV_PHOENIX_LOG_LEVEL`                      | Log verbosity: `debug`, `info`, `warn`, `error`, or `silent` |
+| `PHOENIX_TEST_DRY_RUN`                   | `ENV_PHOENIX_TEST_DRY_RUN`                   | Run Phoenix eval tests locally without syncing to Phoenix    |
+| `PHOENIX_TEST_REPETITIONS`               | `ENV_PHOENIX_TEST_REPETITIONS`               | Default repetition count for Phoenix eval tests              |
+| `PHOENIX_TEST_REPORTER`                  | `ENV_PHOENIX_TEST_REPORTER`                  | Phoenix eval test reporter mode                              |
+| `PHOENIX_TEST_VERBOSE`                   | `ENV_PHOENIX_TEST_VERBOSE`                   | Enable verbose Phoenix eval test reporter output             |
+| `PHOENIX_TEST_REPORTER_MAX_ROWS`         | `ENV_PHOENIX_TEST_REPORTER_MAX_ROWS`         | Max rows displayed by the Phoenix eval test reporter         |
+| `PHOENIX_TEST_COLOR`                     | `ENV_PHOENIX_TEST_COLOR`                     | Force Phoenix eval test reporter color on or off             |
+| `PHOENIX_TEST_REPORT_DIR`                | `ENV_PHOENIX_TEST_REPORT_DIR`                | Directory for Phoenix eval test summary artifacts            |
+| `PHOENIX_ENVIRONMENT`                    | `ENV_PHOENIX_ENVIRONMENT`                    | Experiment environment metadata                              |
+| `PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES` | `ENV_PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES` | Enable dangerous Phoenix CLI delete commands                 |
+| `PHOENIX_EDITOR`                         | `ENV_PHOENIX_EDITOR`                         | Preferred editor for Phoenix CLI edit commands               |
 
 ## Usage
 
@@ -59,6 +69,7 @@ const config = getEnvironmentConfig();
 //   PHOENIX_PORT: 6006,
 //   PHOENIX_GRPC_PORT: 4317,
 //   PHOENIX_LOG_LEVEL: "info",
+//   PHOENIX_PROJECT: "my-project",
 // }
 ```
 
@@ -69,9 +80,11 @@ import {
   getStrFromEnvironment,
   getIntFromEnvironment,
   getHeadersFromEnvironment,
+  isTruthyFlag,
   ENV_PHOENIX_HOST,
   ENV_PHOENIX_PORT,
   ENV_PHOENIX_CLIENT_HEADERS,
+  ENV_PHOENIX_TEST_DRY_RUN,
 } from "@arizeai/phoenix-config";
 
 // Read a string environment variable
@@ -85,6 +98,10 @@ const port = getIntFromEnvironment(ENV_PHOENIX_PORT);
 // Read and parse a JSON-encoded headers object
 const headers = getHeadersFromEnvironment(ENV_PHOENIX_CLIENT_HEADERS);
 // Returns { "Authorization": "Bearer token" } or undefined
+
+// Read a boolean-like string flag
+const isDryRun = isTruthyFlag(process.env[ENV_PHOENIX_TEST_DRY_RUN]);
+// Returns true for "true", "1", "on", or "yes" in any casing
 ```
 
 ### Using Constants
@@ -99,6 +116,7 @@ import {
   ENV_PHOENIX_GRPC_PORT,
   ENV_PHOENIX_PROJECT,
   ENV_PHOENIX_LOG_LEVEL,
+  ENV_PHOENIX_TEST_DRY_RUN,
 } from "@arizeai/phoenix-config";
 
 // Use constants instead of raw strings to avoid typos

@@ -77,6 +77,28 @@ input AddSpansToDatasetInput {
   datasetVersionMetadata: JSON
 }
 
+type AgentAssistantEnabled {
+  enabled: Boolean!
+}
+
+type AgentSkill {
+  """
+  The unique skill identifier used to load the skill (e.g. 'debug-trace').
+  """
+  name: String!
+
+  """The model-facing trigger guidance shown to the assistant."""
+  description: String!
+
+  """The summary for this skill."""
+  summary: String!
+}
+
+type AgentTraceRecording {
+  allowLocalTraces: Boolean!
+  allowRemoteExport: Boolean!
+}
+
 type AgentsConfig {
   """
   The collector endpoint used by the server-side agents to export traces. Resolved from the PHOENIX_AGENTS_COLLECTOR_ENDPOINT environment variable.
@@ -87,6 +109,26 @@ type AgentsConfig {
   The project name used for assistant agent traces. Resolved from the PHOENIX_AGENTS_ASSISTANT_PROJECT_NAME environment variable.
   """
   assistantProjectName: String!
+
+  """
+  Whether PXI can expose native web search and web fetch capabilities. False when external resources are disabled or PHOENIX_AGENTS_DISABLE_WEB_ACCESS is true.
+  """
+  webAccessEnabled: Boolean!
+
+  """
+  Admin ceiling for the agent assistant feature. Sourced from the `agent.assistant.enabled` system setting. When False, agent chat is disabled for the entire workspace regardless of individual user preferences.
+  """
+  assistantEnabled: Boolean!
+
+  """
+  Admin ceiling for persisting PXI traces in this Phoenix instance. Sourced from the `agent.assistant.trace_recording` system setting. When False, users cannot turn on local trace recording for themselves.
+  """
+  allowLocalTraces: Boolean!
+
+  """
+  Admin ceiling for exporting PXI traces to the remote collector. Sourced from the `agent.assistant.trace_recording` system setting. When False, users cannot turn on remote trace export for themselves.
+  """
+  allowRemoteExport: Boolean!
 }
 
 interface Annotation {
@@ -169,6 +211,21 @@ input AnnotationFilterCondition {
   names: [String!]
   sources: [AnnotationSource!]
   userIds: [ID]
+}
+
+type AnnotationScoreTimeSeries {
+  data: [AnnotationScoreTimeSeriesDataPoint!]!
+  names: [String!]!
+}
+
+type AnnotationScoreTimeSeriesDataPoint {
+  timestamp: DateTime!
+  scoresWithLabels: [AnnotationScoreWithLabel!]!
+}
+
+type AnnotationScoreWithLabel {
+  label: String!
+  score: Float!
 }
 
 enum AnnotationSource {
@@ -276,6 +333,23 @@ enum AuthMethod {
   LDAP
 }
 
+"""
+Inputs that determine which assistant skills are available given the current state of the UI.
+"""
+input AvailableAgentSkillsInput {
+  """Whether a playground instance is mounted in the current UI context."""
+  hasPlaygroundContext: Boolean! = false
+
+  """Whether a dataset is mounted in the current UI context."""
+  hasDatasetContext: Boolean! = false
+
+  """Whether an LLM evaluator is mounted in the current UI context."""
+  hasLlmEvaluatorContext: Boolean! = false
+
+  """Whether a code evaluator is mounted in the current UI context."""
+  hasCodeEvaluatorContext: Boolean! = false
+}
+
 type AzureADTokenProvider {
   azureTenantId: String!
   azureClientId: String!
@@ -342,15 +416,15 @@ type BuiltInEvaluator implements Evaluator & Node {
   kind: EvaluatorKind!
   createdAt: DateTime!
   updatedAt: DateTime!
-  inputSchema: JSON
   isBuiltin: Boolean!
   datasets(first: Int = 50, after: String): DatasetConnection!
   datasetEvaluators: [DatasetEvaluator!]!
+  inputSchema: JSON
   user: User
   outputConfigs: [BuiltInEvaluatorOutputConfig!]!
 }
 
-union BuiltInEvaluatorOutputConfig = CategoricalAnnotationConfig | ContinuousAnnotationConfig
+union BuiltInEvaluatorOutputConfig = CategoricalAnnotationConfig | ContinuousAnnotationConfig | FreeformAnnotationConfig
 
 type CategoricalAnnotationConfig implements Node & AnnotationConfigBase {
   """The Globally Unique ID of this object"""
@@ -360,6 +434,7 @@ type CategoricalAnnotationConfig implements Node & AnnotationConfigBase {
   annotationType: AnnotationType!
   optimizationDirection: OptimizationDirection!
   values: [CategoricalAnnotationValue!]!
+  shapeExamples(language: ShapeExamplesLanguage! = PYTHON, mode: ShapeExamplesMode! = FULL): [String!]!
 }
 
 input CategoricalAnnotationConfigInput {
@@ -491,11 +566,54 @@ type CodeEvaluator implements Evaluator & Node {
   kind: EvaluatorKind!
   createdAt: DateTime!
   updatedAt: DateTime!
-  inputSchema: JSON
   isBuiltin: Boolean!
   datasets(first: Int = 50, after: String): DatasetConnection!
   datasetEvaluators: [DatasetEvaluator!]!
+  sandboxConfig: SandboxConfig
+  inputMapping: EvaluatorInputMapping!
+  outputConfigs: [BuiltInEvaluatorOutputConfig!]!
+  currentVersion: CodeEvaluatorVersion
+  version(versionId: ID!): CodeEvaluatorVersion
+  versionCount: Int!
+  versions(first: Int = 50, last: Int, after: String, before: String): CodeEvaluatorVersionConnection!
+  inputSchema: JSON
+  sourceCode: String!
+  language: Language!
   user: User
+}
+
+type CodeEvaluatorMutationPayload {
+  evaluator: CodeEvaluator!
+  query: Query!
+}
+
+type CodeEvaluatorVersion implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+  sourceCode: String!
+  createdAt: DateTime!
+  inputSchema: JSON!
+  previousVersion: CodeEvaluatorVersion
+  sequenceNumber: Int!
+  user: User
+}
+
+"""A connection to a list of items."""
+type CodeEvaluatorVersionConnection {
+  """Pagination data for this connection"""
+  pageInfo: PageInfo!
+
+  """Contains the nodes in this connection"""
+  edges: [CodeEvaluatorVersionEdge!]!
+}
+
+"""An edge in a connection."""
+type CodeEvaluatorVersionEdge {
+  """A cursor for use in pagination"""
+  cursor: String!
+
+  """The item at the end of the edge"""
+  node: CodeEvaluatorVersion!
 }
 
 union ConnectionConfig = OpenAIConnectionConfig | AzureOpenAIConnectionConfig | AnthropicConnectionConfig | AWSBedrockConnectionConfig | GoogleGenAIConnectionConfig
@@ -527,6 +645,7 @@ type ContinuousAnnotationConfig implements Node & AnnotationConfigBase {
   optimizationDirection: OptimizationDirection!
   lowerBound: Float
   upperBound: Float
+  shapeExamples(language: ShapeExamplesLanguage! = PYTHON, mode: ShapeExamplesMode! = FULL): [String!]!
 }
 
 input ContinuousAnnotationConfigInput {
@@ -574,7 +693,41 @@ input CreateChatPromptVersionInput {
   tags: [CreatePromptVersionTagInput!] = null
 }
 
+input CreateCodeEvaluatorInput {
+  name: Identifier!
+  sourceCode: String!
+  language: Language!
+  sandboxConfigId: ID!
+  description: String = null
+  outputConfigs: [AnnotationConfigInput!] = null
+  inputMapping: EvaluatorInputMappingInput = null
+}
+
+input CreateCodeEvaluatorVersionInput {
+  codeEvaluatorId: ID!
+  sourceCode: String!
+}
+
+type CreateCodeEvaluatorVersionPayload {
+  evaluator: CodeEvaluator!
+
+  """
+  True when a new CodeEvaluatorVersion row was appended. False when the call dedup'd against the existing tip because source_code was unchanged.
+  """
+  wasCreated: Boolean!
+  query: Query!
+}
+
 input CreateDatasetBuiltinEvaluatorInput {
+  datasetId: ID!
+  evaluatorId: ID!
+  name: Identifier!
+  inputMapping: EvaluatorInputMappingInput = null
+  outputConfigs: [AnnotationConfigInput!] = null
+  description: String = null
+}
+
+input CreateDatasetCodeEvaluatorInput {
   datasetId: ID!
   evaluatorId: ID!
   name: Identifier!
@@ -701,6 +854,19 @@ input CreatePromptVersionTagInput {
   description: String = null
 }
 
+input CreateSandboxConfigInput {
+  config: SandboxConfigVariantInput!
+  name: Identifier!
+  description: String = null
+  timeout: Int = null
+  enabled: Boolean! = true
+}
+
+type CreateSandboxConfigPayload {
+  sandboxConfig: SandboxConfig!
+  query: Query!
+}
+
 input CreateSpanAnnotationInput {
   spanId: ID!
   name: String!
@@ -775,7 +941,20 @@ type Dataset implements Node {
   Number of examples in a specific version if version is specified, or in the latest version if version is not specified.
   """
   exampleCount(datasetVersionId: ID, splitIds: [ID!]): Int!
-  examples(datasetVersionId: ID, splitIds: [ID!], first: Int = 50, last: Int, after: String, before: String, filter: String): DatasetExampleConnection!
+  examples(
+    datasetVersionId: ID
+    splitIds: [ID!]
+    first: Int = 50
+    last: Int
+    after: String
+    before: String
+    filter: String
+
+    """
+    When provided, return only the examples with the given IDs — a membership lookup that avoids paging the whole connection.
+    """
+    filterIds: [ID!]
+  ): DatasetExampleConnection!
   splits: [DatasetSplit!]!
 
   """
@@ -1062,6 +1241,23 @@ input DatasetVersionSort {
 """Date with time (isoformat)"""
 scalar DateTime
 
+input DaytonaConfigInput {
+  language: Language!
+  envVars: [EnvVarInput!]! = []
+  internetAccess: InternetAccessInput = null
+  dependencies: DependenciesInput = null
+}
+
+type DaytonaDeploymentData {
+  apiUrl: String
+  target: String
+}
+
+input DaytonaDeploymentInput {
+  apiUrl: String = null
+  target: String = null
+}
+
 type DbTableStats {
   tableName: String!
   numBytes: Float!
@@ -1107,6 +1303,11 @@ input DeleteDatasetExamplesInput {
   exampleIds: [ID!]!
   datasetVersionDescription: String
   datasetVersionMetadata: JSON
+
+  """
+  When provided, every deleted example must belong to this dataset or the whole mutation is rejected — lets callers scope the write to the dataset they believe they are editing.
+  """
+  datasetId: ID
 }
 
 input DeleteDatasetInput {
@@ -1172,12 +1373,29 @@ input DeletePromptVersionTagInput {
   promptVersionTagId: ID!
 }
 
+input DeleteSandboxConfigInput {
+  id: ID!
+}
+
+type DeleteSandboxConfigPayload {
+  deletedId: ID!
+  query: Query!
+}
+
 input DeleteUsersInput {
   userIds: [ID!]!
 }
 
 type DeleteUsersPayload {
   userIds: [ID!]!
+}
+
+input DenoConfigInput {
+  language: Language!
+}
+
+input DependenciesInput {
+  packages: [String!]! = []
 }
 
 type DismissExperimentPayload {
@@ -1279,6 +1497,28 @@ type DocumentRetrievalMetrics {
   hit: Float
 }
 
+input E2BConfigInput {
+  language: Language!
+  envVars: [EnvVarInput!]! = []
+  internetAccess: InternetAccessInput = null
+  dependencies: DependenciesInput = null
+}
+
+type E2BDeploymentData {
+  domain: String
+  apiUrl: String
+}
+
+input E2BDeploymentInput {
+  domain: String = null
+  apiUrl: String = null
+}
+
+input EnvVarInput {
+  name: String!
+  secretKey: String!
+}
+
 enum EvalAttr {
   score
   label
@@ -1319,7 +1559,6 @@ interface Evaluator implements Node {
   kind: EvaluatorKind!
   createdAt: DateTime!
   updatedAt: DateTime!
-  inputSchema: JSON
   isBuiltin: Boolean!
   datasets(first: Int = 50, after: String): DatasetConnection!
   datasetEvaluators: [DatasetEvaluator!]!
@@ -1379,6 +1618,8 @@ enum EvaluatorKind {
 input EvaluatorPreviewInput @oneOf {
   builtInEvaluatorId: ID
   inlineLlmEvaluator: InlineLLMEvaluatorInput
+  codeEvaluatorId: ID
+  inlineCodeEvaluator: InlineCodeEvaluatorInput
 }
 
 input EvaluatorPreviewItemInput {
@@ -1456,6 +1697,8 @@ type ExperimentAnnotationSummary {
   meanScore: Float
   count: Int!
   errorCount: Int!
+  scoreCount: Int!
+  labelCount: Int!
 }
 
 type ExperimentComparison implements Node {
@@ -1773,11 +2016,19 @@ type FreeformAnnotationConfig implements Node & AnnotationConfigBase {
   name: String!
   description: String
   annotationType: AnnotationType!
+  optimizationDirection: OptimizationDirection!
+  threshold: Float
+  lowerBound: Float
+  upperBound: Float
 }
 
 input FreeformAnnotationConfigInput {
   name: String!
   description: String = null
+  optimizationDirection: OptimizationDirection = null
+  threshold: Float = null
+  lowerBound: Float = null
+  upperBound: Float = null
 }
 
 type FunctionCallChunk implements ChatCompletionSubscriptionPayload {
@@ -1982,11 +2233,34 @@ enum GoogleThinkingLevel {
 
 scalar Identifier
 
+input InlineCodeEvaluatorInput {
+  name: String!
+  language: Language!
+  sourceCode: String!
+  outputConfigs: [AnnotationConfigInput!]!
+  sandboxConfigId: ID = null
+  description: String = null
+}
+
 input InlineLLMEvaluatorInput {
   name: String!
   promptVersion: ChatPromptVersionInput!
   outputConfigs: [AnnotationConfigInput!]!
   description: String = null
+}
+
+enum InternetAccessChoice {
+  ALLOW
+  DENY
+}
+
+input InternetAccessInput {
+  mode: InternetAccessChoice!
+}
+
+enum InternetAccessMode {
+  NONE
+  BOOLEAN
 }
 
 """
@@ -2003,13 +2277,13 @@ type LLMEvaluator implements Evaluator & Node {
   kind: EvaluatorKind!
   createdAt: DateTime!
   updatedAt: DateTime!
-  inputSchema: JSON
   isBuiltin: Boolean!
   datasets(first: Int = 50, after: String): DatasetConnection!
   datasetEvaluators: [DatasetEvaluator!]!
   outputConfigs: [BuiltInEvaluatorOutputConfig!]!
   prompt: Prompt!
   promptVersionTag: PromptVersionTag
+  inputSchema: JSON
   user: User
   promptVersion: PromptVersion!
 }
@@ -2019,9 +2293,21 @@ type LabelFraction {
   fraction: Float!
 }
 
+enum Language {
+  PYTHON
+  TYPESCRIPT
+}
+
 enum MimeType {
   text
   json
+}
+
+input ModalConfigInput {
+  language: Language! = PYTHON
+  envVars: [EnvVarInput!]! = []
+  internetAccess: InternetAccessInput = null
+  dependencies: DependenciesInput = null
 }
 
 interface ModelInterface {
@@ -2077,6 +2363,11 @@ type Mutation {
   patchDatasetSplit(input: PatchDatasetSplitInput!): DatasetSplitMutationPayload!
   deleteDatasetSplits(input: DeleteDatasetSplitInput!): DeleteDatasetSplitsMutationPayload!
   setDatasetExampleSplits(input: SetDatasetExampleSplitsInput!): SetDatasetExampleSplitsMutationPayload!
+
+  """
+  Batch form of setDatasetExampleSplits: replaces the split membership of every listed example in a single transaction, so a failure on any example leaves no partial assignment.
+  """
+  setDatasetExamplesSplits(input: SetDatasetExamplesSplitsInput!): SetDatasetExamplesSplitsMutationPayload!
   createDatasetSplitWithExamples(input: CreateDatasetSplitWithExamplesInput!): DatasetSplitMutationPayloadWithExamples!
   createDocumentAnnotations(input: [CreateDocumentAnnotationInput!]!): DocumentAnnotationMutationPayload!
   patchDocumentAnnotations(input: [PatchAnnotationInput!]!): DocumentAnnotationMutationPayload!
@@ -2086,10 +2377,20 @@ type Mutation {
   deleteDatasetEvaluators(input: DeleteDatasetEvaluatorsInput!): DeleteDatasetEvaluatorsPayload!
   createDatasetBuiltinEvaluator(input: CreateDatasetBuiltinEvaluatorInput!): DatasetEvaluatorMutationPayload!
   updateDatasetBuiltinEvaluator(input: UpdateDatasetBuiltinEvaluatorInput!): DatasetEvaluatorMutationPayload!
+  createDatasetCodeEvaluator(input: CreateDatasetCodeEvaluatorInput!): DatasetEvaluatorMutationPayload!
+  updateDatasetCodeEvaluator(input: UpdateDatasetCodeEvaluatorInput!): DatasetEvaluatorMutationPayload!
+  createCodeEvaluator(input: CreateCodeEvaluatorInput!): CodeEvaluatorMutationPayload!
+  patchCodeEvaluator(input: PatchCodeEvaluatorInput!): CodeEvaluatorMutationPayload!
+
+  """
+  Append a new immutable CodeEvaluatorVersion. If source_code matches the current tip, no row is appended and was_created=false.
+  """
+  createCodeEvaluatorVersion(input: CreateCodeEvaluatorVersionInput!): CreateCodeEvaluatorVersionPayload!
   stopExperiment(experimentId: ID!): StopExperimentPayload!
   resumeExperiment(experimentId: ID!, credentials: [GenerativeCredentialInput!]): ResumeExperimentPayload!
   dismissExperiment(experimentId: ID!): DismissExperimentPayload!
   reinstateExperiment(experimentId: ID!): ReinstateExperimentPayload!
+  patchExperiment(input: PatchExperimentInput!): PatchExperimentPayload!
   deleteExperiments(input: DeleteExperimentsInput!): ExperimentMutationPayload!
   createGenerativeModelCustomProvider(input: CreateGenerativeModelCustomProviderMutationInput!): CreateGenerativeModelCustomProviderMutationPayload!
   patchGenerativeModelCustomProvider(input: PatchGenerativeModelCustomProviderMutationInput!): PatchGenerativeModelCustomProviderMutationPayload!
@@ -2117,11 +2418,17 @@ type Mutation {
   deletePromptLabels(input: DeletePromptLabelsInput!): PromptLabelDeleteMutationPayload!
   setPromptLabels(input: SetPromptLabelsInput!): PromptLabelAssociationMutationPayload!
   unsetPromptLabels(input: UnsetPromptLabelsInput!): PromptLabelAssociationMutationPayload!
+  createSandboxConfig(input: CreateSandboxConfigInput!): CreateSandboxConfigPayload!
+  updateSandboxConfig(input: UpdateSandboxConfigInput!): UpdateSandboxConfigPayload!
+  deleteSandboxConfig(input: DeleteSandboxConfigInput!): DeleteSandboxConfigPayload!
+  updateSandboxProvider(input: UpdateSandboxProviderInput!): UpdateSandboxProviderPayload!
   upsertOrDeleteSecrets(input: UpsertOrDeleteSecretsMutationInput!): UpsertOrDeleteSecretsMutationPayload!
   createSpanAnnotations(input: [CreateSpanAnnotationInput!]!): SpanAnnotationMutationPayload!
   createSpanNote(annotationInput: CreateSpanNoteInput!): SpanAnnotationMutationPayload!
   patchSpanAnnotations(input: [PatchAnnotationInput!]!): SpanAnnotationMutationPayload!
   deleteSpanAnnotations(input: DeleteAnnotationsInput!): SpanAnnotationMutationPayload!
+  setAgentAssistantEnabled(input: SetAgentAssistantEnabledInput!): AgentAssistantEnabled!
+  setAgentTraceRecording(input: SetAgentTraceRecordingInput!): AgentTraceRecording!
   createProjectSessionAnnotations(input: CreateProjectSessionAnnotationInput!): ProjectSessionAnnotationMutationPayload!
   updateProjectSessionAnnotations(input: UpdateAnnotationInput!): ProjectSessionAnnotationMutationPayload!
   deleteProjectSessionAnnotation(id: ID!): ProjectSessionAnnotationMutationPayload!
@@ -2237,10 +2544,24 @@ input PatchAnnotationInput {
   source: AnnotationSource
 }
 
+input PatchCodeEvaluatorInput {
+  id: ID!
+  name: Identifier
+  description: String
+  sandboxConfigId: ID
+  inputMapping: EvaluatorInputMappingInput
+  outputConfigs: [AnnotationConfigInput!]
+}
+
 input PatchDatasetExamplesInput {
   patches: [DatasetExamplePatch!]!
   versionDescription: String
   versionMetadata: JSON
+
+  """
+  When provided, every patched example must belong to this dataset or the whole mutation is rejected — lets callers scope the write to the dataset they believe they are editing.
+  """
+  datasetId: ID
 }
 
 input PatchDatasetInput {
@@ -2256,6 +2577,17 @@ input PatchDatasetSplitInput {
   description: String
   color: String
   metadata: JSON
+}
+
+input PatchExperimentInput {
+  experimentId: ID!
+  name: String
+  description: String
+  metadata: JSON
+}
+
+type PatchExperimentPayload {
+  experiment: Experiment!
 }
 
 input PatchGenerativeModelCustomProviderMutationInput {
@@ -2386,7 +2718,9 @@ type Project implements Node {
   traceLatencyMsPercentileTimeSeries(timeRange: TimeRange!, timeBinConfig: TimeBinConfig): TraceLatencyPercentileTimeSeries!
   traceTokenCountTimeSeries(timeRange: TimeRange!, timeBinConfig: TimeBinConfig): TraceTokenCountTimeSeries!
   traceTokenCostTimeSeries(timeRange: TimeRange!, timeBinConfig: TimeBinConfig): TraceTokenCostTimeSeries!
-  spanAnnotationScoreTimeSeries(timeRange: TimeRange!, timeBinConfig: TimeBinConfig): SpanAnnotationScoreTimeSeries!
+  spanAnnotationScoreTimeSeries(timeRange: TimeRange!, timeBinConfig: TimeBinConfig): AnnotationScoreTimeSeries!
+  traceAnnotationScoreTimeSeries(timeRange: TimeRange!, timeBinConfig: TimeBinConfig): AnnotationScoreTimeSeries!
+  sessionAnnotationScoreTimeSeries(timeRange: TimeRange!, timeBinConfig: TimeBinConfig): AnnotationScoreTimeSeries!
   topModelsByCost(timeRange: TimeRange!): [GenerativeModel!]!
   topModelsByTokenCount(timeRange: TimeRange!): [GenerativeModel!]!
 }
@@ -2778,7 +3112,7 @@ input PromptInvocationParametersInput @oneOf {
 type PromptLabel implements Node {
   """The Globally Unique ID of this object"""
   id: ID!
-  name: Identifier!
+  name: String!
   description: String
   color: String
 }
@@ -3071,8 +3405,28 @@ type Query {
   viewer: User
   prompts(first: Int = 50, last: Int, after: String, before: String, filter: PromptFilter, labelIds: [ID!]): PromptConnection!
   promptLabels(first: Int = 50, last: Int, after: String, before: String): PromptLabelConnection!
-  datasetLabels(first: Int = 50, last: Int, after: String, before: String): DatasetLabelConnection!
-  datasetSplits(first: Int = 50, last: Int, after: String, before: String): DatasetSplitConnection!
+  datasetLabels(
+    first: Int = 50
+    last: Int
+    after: String
+    before: String
+
+    """
+    When provided, return only labels whose name exactly matches one of the given names — a lookup that avoids paging through the entire instance-wide vocabulary.
+    """
+    names: [String!]
+  ): DatasetLabelConnection!
+  datasetSplits(
+    first: Int = 50
+    last: Int
+    after: String
+    before: String
+
+    """
+    When provided, return only splits whose name exactly matches one of the given names — a lookup that avoids paging through the entire instance-wide vocabulary.
+    """
+    names: [String!]
+  ): DatasetSplitConnection!
   builtInEvaluators: [BuiltInEvaluator!]!
   evaluators(first: Int = 50, last: Int, after: String, before: String, sort: EvaluatorSort, filter: EvaluatorFilter): EvaluatorConnection!
   annotationConfigs(first: Int = 50, last: Int = null, after: String = null, before: String = null): AnnotationConfigConnection!
@@ -3087,6 +3441,9 @@ type Query {
   dbTableStats: [DbTableStats!]!
   serverStatus: ServerStatus!
   agentsConfig: AgentsConfig!
+
+  """The assistant skills available given the supplied UI context."""
+  availableAgentSkills(input: AvailableAgentSkillsInput): [AgentSkill!]!
   validateRegularExpression(regex: String!): ValidationResult!
   getSpanByOtelId(spanId: String!): Span
   getTraceByOtelId(traceId: String!): Trace
@@ -3098,6 +3455,8 @@ type Query {
   datasetCount: Int!
   promptCount: Int!
   evaluatorCount: Int!
+  sandboxBackends: [SandboxBackendInfo!]!
+  sandboxProviders: [SandboxProvider!]!
 }
 
 """
@@ -3135,6 +3494,122 @@ enum RevisionKind {
   CREATE
   PATCH
   DELETE
+}
+
+type SandboxBackendInfo {
+  backendType: SandboxBackendType!
+  displayName: String!
+  hostingType: SandboxHostingType!
+  supportedLanguages: [Language!]!
+  status: SandboxBackendStatus!
+  statusDetail: String
+  dependencyHints: [String!]!
+  supportsEnvVars: Boolean!
+  internetAccess: InternetAccessMode!
+  supportsDependencies: Boolean!
+  credentialSpecs: [SandboxProviderCredentialSpec!]!
+}
+
+enum SandboxBackendStatus {
+  AVAILABLE
+  MISSING_CREDENTIALS
+  UNAVAILABLE
+  NOT_INSTALLED
+  DISABLED
+}
+
+enum SandboxBackendType {
+  WASM
+  E2B
+  DAYTONA
+  VERCEL
+  DENO
+  MODAL
+}
+
+type SandboxConfig implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+  name: Identifier!
+  description: String
+  language: Language!
+  config: SandboxConfigData!
+
+  """
+  Execution timeout in seconds (includes package install on ephemeral calls).
+  """
+  timeout: Int!
+  enabled: Boolean!
+  provider: SandboxProvider!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  user: User
+}
+
+type SandboxConfigData {
+  envVars: [SandboxConfigEnvVar!]!
+  internetAccess: SandboxConfigInternetAccess
+  dependencies: SandboxConfigDependencies
+}
+
+type SandboxConfigDependencies {
+  packages: [String!]!
+}
+
+type SandboxConfigEnvVar {
+  name: String!
+  secretKey: String!
+}
+
+type SandboxConfigInternetAccess {
+  mode: InternetAccessChoice!
+}
+
+input SandboxConfigVariantInput @oneOf {
+  e2b: E2BConfigInput
+  daytona: DaytonaConfigInput
+  deno: DenoConfigInput
+  vercel: VercelConfigInput
+  wasm: WASMConfigInput
+  modal: ModalConfigInput
+}
+
+"""
+Admin-scoped deployment routing for a sandbox provider. Only providers that expose routing kwargs on their SDK ``create()`` appear in this union; others (WASM, Deno, Vercel, Modal) expose ``deployment: null``.
+"""
+union SandboxDeployment = DaytonaDeploymentData | E2BDeploymentData
+
+input SandboxDeploymentVariantInput @oneOf {
+  daytona: DaytonaDeploymentInput
+  e2b: E2BDeploymentInput
+}
+
+enum SandboxHostingType {
+  LOCAL
+  HOSTED
+}
+
+type SandboxProvider implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+  backendType: SandboxBackendType!
+  supportedLanguages: [Language!]!
+  enabled: Boolean!
+
+  """
+  Admin-scoped deployment routing parsed from the stored ``SandboxProvider.config`` JSON. Returns ``null`` for providers whose SDK has no routing kwargs (WASM, Deno, Vercel, Modal) or when the stored blob is empty.
+  """
+  deployment: SandboxDeployment
+  configs: [SandboxConfig!]!
+  updatedAt: DateTime!
+  user: User
+}
+
+type SandboxProviderCredentialSpec {
+  key: String!
+  displayName: String!
+  description: String!
+  isRequired: Boolean!
 }
 
 type Secret implements Node {
@@ -3178,6 +3653,15 @@ type ServerStatus {
   insufficientStorage: Boolean!
 }
 
+input SetAgentAssistantEnabledInput {
+  enabled: Boolean!
+}
+
+input SetAgentTraceRecordingInput {
+  allowLocalTraces: Boolean!
+  allowRemoteExport: Boolean!
+}
+
 input SetDatasetExampleSplitsInput {
   exampleId: ID!
   datasetSplitIds: [ID!]!
@@ -3186,6 +3670,21 @@ input SetDatasetExampleSplitsInput {
 type SetDatasetExampleSplitsMutationPayload {
   query: Query!
   example: DatasetExample!
+}
+
+input SetDatasetExamplesSplitsInput {
+  exampleIds: [ID!]!
+  datasetSplitIds: [ID!]!
+
+  """
+  When provided, every example must belong to this dataset or the whole mutation is rejected — lets callers scope a batch write to the dataset they believe they are editing.
+  """
+  datasetId: ID
+}
+
+type SetDatasetExamplesSplitsMutationPayload {
+  query: Query!
+  examples: [DatasetExample!]!
 }
 
 input SetDatasetLabelsInput {
@@ -3207,6 +3706,16 @@ input SetPromptVersionTagInput {
   promptVersionId: ID!
   name: Identifier!
   description: String = null
+}
+
+enum ShapeExamplesLanguage {
+  PYTHON
+  TYPESCRIPT
+}
+
+enum ShapeExamplesMode {
+  FULL
+  CURATED
 }
 
 enum SortDir {
@@ -3237,9 +3746,25 @@ type Span implements Node {
   """Metadata as a JSON string"""
   metadata: String
   numDocuments: Int
+
+  """
+  Total LLM token count for this span only (prompt plus completion). Typically populated on LLM spans.
+  """
   tokenCountTotal: Int
+
+  """
+  Prompt token count for this span only. Typically populated on LLM spans.
+  """
   tokenCountPrompt: Int
+
+  """
+  Completion token count for this span only. Typically populated on LLM spans.
+  """
   tokenCountCompletion: Int
+
+  """
+  Breakdown of this span's prompt tokens by kind (e.g., cache reads, cache writes, audio). These counts are a decomposition of `tokenCountPrompt`, not additive on top of it, and are typically used for cost analysis.
+  """
   tokenPromptDetails: TokenCountPromptDetails!
   input: SpanIOValue
   output: SpanIOValue
@@ -3251,12 +3776,12 @@ type Span implements Node {
   cumulativeTokenCountTotal: Float
 
   """
-  Cumulative (prompt) token count from self and all descendant spans (children, grandchildren, etc.)
+  Cumulative prompt token count from self and all descendant spans (children, grandchildren, etc.)
   """
   cumulativeTokenCountPrompt: Float
 
   """
-  Cumulative (completion) token count from self and all descendant spans (children, grandchildren, etc.)
+  Cumulative completion token count from self and all descendant spans (children, grandchildren, etc.)
   """
   cumulativeTokenCountCompletion: Float
 
@@ -3365,21 +3890,6 @@ enum SpanAnnotationColumn {
 type SpanAnnotationMutationPayload {
   spanAnnotations: [SpanAnnotation!]!
   query: Query!
-}
-
-type SpanAnnotationScoreTimeSeries {
-  data: [SpanAnnotationScoreTimeSeriesDataPoint!]!
-  names: [String!]!
-}
-
-type SpanAnnotationScoreTimeSeriesDataPoint {
-  timestamp: DateTime!
-  scoresWithLabels: [SpanAnnotationScoreWithLabel!]!
-}
-
-type SpanAnnotationScoreWithLabel {
-  label: String!
-  score: Float!
 }
 
 """The sort key and direction for SpanAnnotation connections"""
@@ -3599,9 +4109,17 @@ type TimeSeriesDataPoint {
   value: Float
 }
 
+"""
+Breakdown of an LLM span's prompt tokens by kind. These counts are a decomposition of the span's prompt token count, not additive on top of it, and are typically used for cost analysis.
+"""
 type TokenCountPromptDetails {
+  """Prompt tokens served from the provider's prompt cache."""
   cacheRead: Int
+
+  """Prompt tokens written into the provider's prompt cache."""
   cacheWrite: Int
+
+  """Prompt tokens that were audio tokens."""
   audio: Int
 }
 
@@ -3900,6 +4418,14 @@ input UpdateDatasetBuiltinEvaluatorInput {
   description: String
 }
 
+input UpdateDatasetCodeEvaluatorInput {
+  datasetEvaluatorId: ID!
+  name: Identifier!
+  inputMapping: EvaluatorInputMappingInput = null
+  outputConfigs: [AnnotationConfigInput!]
+  description: String
+}
+
 input UpdateDatasetLLMEvaluatorInput {
   datasetEvaluatorId: ID!
   datasetId: ID!
@@ -3922,6 +4448,30 @@ input UpdateModelMutationInput {
 
 type UpdateModelMutationPayload {
   model: GenerativeModel!
+  query: Query!
+}
+
+input UpdateSandboxConfigInput {
+  id: ID!
+  description: String
+  config: SandboxConfigVariantInput
+  timeout: Int
+  enabled: Boolean
+}
+
+type UpdateSandboxConfigPayload {
+  sandboxConfig: SandboxConfig!
+  query: Query!
+}
+
+input UpdateSandboxProviderInput {
+  id: ID!
+  enabled: Boolean
+  deployment: SandboxDeploymentVariantInput
+}
+
+type UpdateSandboxProviderPayload {
+  sandboxProvider: SandboxProvider!
   query: Query!
 }
 
@@ -4010,4 +4560,15 @@ enum UserRoleInput {
 type ValidationResult {
   isValid: Boolean!
   errorMessage: String
+}
+
+input VercelConfigInput {
+  language: Language!
+  envVars: [EnvVarInput!]! = []
+  internetAccess: InternetAccessInput = null
+  dependencies: DependenciesInput = null
+}
+
+input WASMConfigInput {
+  language: Language! = PYTHON
 }

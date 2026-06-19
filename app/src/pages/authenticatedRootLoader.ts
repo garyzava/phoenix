@@ -12,6 +12,10 @@ export const authenticatedRootLoaderQueryNode = graphql`
     agentsConfig {
       collectorEndpoint
       assistantProjectName
+      webAccessEnabled
+      assistantEnabled
+      allowLocalTraces
+      allowRemoteExport
     }
     viewer {
       id

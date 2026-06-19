@@ -8,17 +8,6 @@ from _pytest.monkeypatch import MonkeyPatch
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
-from phoenix.config import (
-    ENV_PHOENIX_ADMINS,
-    ENV_PHOENIX_DISABLE_BASIC_AUTH,
-    ENV_PHOENIX_LDAP_BIND_DN,
-    ENV_PHOENIX_LDAP_BIND_PASSWORD,
-    ENV_PHOENIX_LDAP_GROUP_ROLE_MAPPINGS,
-    ENV_PHOENIX_LDAP_HOST,
-    ENV_PHOENIX_LDAP_PORT,
-    ENV_PHOENIX_LDAP_USER_SEARCH_BASE_DNS,
-    ENV_PHOENIX_LDAP_USER_SEARCH_FILTER,
-)
 from phoenix.db import models
 from phoenix.db.enums import ENUM_COLUMNS
 from phoenix.db.facilitator import (
@@ -72,7 +61,7 @@ class TestEnsureStartupAdmins:
         email_sending_fails: bool,
     ) -> None:
         monkeypatch.setenv(
-            ENV_PHOENIX_ADMINS,
+            "PHOENIX_ADMINS",
             (
                 "Washington, George, Jr.=george@example.com;"
                 "Franklin, Benjamin=benjamin@example.com;"
@@ -148,18 +137,18 @@ class TestEnsureStartupAdmins:
         """When PHOENIX_DISABLE_BASIC_AUTH=true and LDAP is configured (no OAuth2),
         startup admins should be created as LDAP users."""
         # Configure admins and disable basic auth
-        monkeypatch.setenv(ENV_PHOENIX_ADMINS, "LDAP Admin=ldap_admin@example.com")
-        monkeypatch.setenv(ENV_PHOENIX_DISABLE_BASIC_AUTH, "true")
+        monkeypatch.setenv("PHOENIX_ADMINS", "LDAP Admin=ldap_admin@example.com")
+        monkeypatch.setenv("PHOENIX_DISABLE_BASIC_AUTH", "true")
 
         # Configure minimal LDAP settings (required for LDAPConfig.from_env() to return non-None)
-        monkeypatch.setenv(ENV_PHOENIX_LDAP_HOST, "ldap.example.com")
-        monkeypatch.setenv(ENV_PHOENIX_LDAP_PORT, "389")
-        monkeypatch.setenv(ENV_PHOENIX_LDAP_BIND_DN, "cn=admin,dc=example,dc=com")
-        monkeypatch.setenv(ENV_PHOENIX_LDAP_BIND_PASSWORD, "secret")
-        monkeypatch.setenv(ENV_PHOENIX_LDAP_USER_SEARCH_BASE_DNS, '["ou=users,dc=example,dc=com"]')
-        monkeypatch.setenv(ENV_PHOENIX_LDAP_USER_SEARCH_FILTER, "(uid=%s)")
+        monkeypatch.setenv("PHOENIX_LDAP_HOST", "ldap.example.com")
+        monkeypatch.setenv("PHOENIX_LDAP_PORT", "389")
+        monkeypatch.setenv("PHOENIX_LDAP_BIND_DN", "cn=admin,dc=example,dc=com")
+        monkeypatch.setenv("PHOENIX_LDAP_BIND_PASSWORD", "secret")
+        monkeypatch.setenv("PHOENIX_LDAP_USER_SEARCH_BASE_DNS", '["ou=users,dc=example,dc=com"]')
+        monkeypatch.setenv("PHOENIX_LDAP_USER_SEARCH_FILTER", "(uid=%s)")
         monkeypatch.setenv(
-            ENV_PHOENIX_LDAP_GROUP_ROLE_MAPPINGS, '[{"group_dn": "*", "role": "MEMBER"}]'
+            "PHOENIX_LDAP_GROUP_ROLE_MAPPINGS", '[{"group_dn": "*", "role": "MEMBER"}]'
         )
 
         # Initialize enums and create admin
@@ -188,8 +177,8 @@ class TestEnsureStartupAdmins:
         """When PHOENIX_DISABLE_BASIC_AUTH=true and OAuth2 is configured,
         startup admins should be created as OAuth2 users (not LDAP)."""
         # Configure admins and disable basic auth
-        monkeypatch.setenv(ENV_PHOENIX_ADMINS, "OAuth2 Admin=oauth_admin@example.com")
-        monkeypatch.setenv(ENV_PHOENIX_DISABLE_BASIC_AUTH, "true")
+        monkeypatch.setenv("PHOENIX_ADMINS", "OAuth2 Admin=oauth_admin@example.com")
+        monkeypatch.setenv("PHOENIX_DISABLE_BASIC_AUTH", "true")
 
         # Configure OAuth2 (this takes priority over LDAP)
         monkeypatch.setenv("PHOENIX_OAUTH2_IDP1_CLIENT_ID", "test-client-id")
@@ -197,14 +186,14 @@ class TestEnsureStartupAdmins:
         monkeypatch.setenv("PHOENIX_OAUTH2_IDP1_OIDC_CONFIG_URL", "https://example.com/.well-known")
 
         # Also configure LDAP to verify OAuth2 takes priority
-        monkeypatch.setenv(ENV_PHOENIX_LDAP_HOST, "ldap.example.com")
-        monkeypatch.setenv(ENV_PHOENIX_LDAP_PORT, "389")
-        monkeypatch.setenv(ENV_PHOENIX_LDAP_BIND_DN, "cn=admin,dc=example,dc=com")
-        monkeypatch.setenv(ENV_PHOENIX_LDAP_BIND_PASSWORD, "secret")
-        monkeypatch.setenv(ENV_PHOENIX_LDAP_USER_SEARCH_BASE_DNS, '["ou=users,dc=example,dc=com"]')
-        monkeypatch.setenv(ENV_PHOENIX_LDAP_USER_SEARCH_FILTER, "(uid=%s)")
+        monkeypatch.setenv("PHOENIX_LDAP_HOST", "ldap.example.com")
+        monkeypatch.setenv("PHOENIX_LDAP_PORT", "389")
+        monkeypatch.setenv("PHOENIX_LDAP_BIND_DN", "cn=admin,dc=example,dc=com")
+        monkeypatch.setenv("PHOENIX_LDAP_BIND_PASSWORD", "secret")
+        monkeypatch.setenv("PHOENIX_LDAP_USER_SEARCH_BASE_DNS", '["ou=users,dc=example,dc=com"]')
+        monkeypatch.setenv("PHOENIX_LDAP_USER_SEARCH_FILTER", "(uid=%s)")
         monkeypatch.setenv(
-            ENV_PHOENIX_LDAP_GROUP_ROLE_MAPPINGS, '[{"group_dn": "*", "role": "MEMBER"}]'
+            "PHOENIX_LDAP_GROUP_ROLE_MAPPINGS", '[{"group_dn": "*", "role": "MEMBER"}]'
         )
 
         # Initialize enums and create admin
@@ -428,6 +417,7 @@ class TestEnsureModelCosts:
         # Verify model 2 details (minimal pricing)
         model2 = built_in_models["test-model-2"]
         assert model2.name_pattern.pattern == r"(?i)^(test-model-2|alt-name-2)$"
+        model2_initial_updated_at = model2.updated_at
 
         actual_prices_2 = self._extract_token_prices(model2)
         expected_prices_2 = {
@@ -545,6 +535,7 @@ class TestEnsureModelCosts:
 
         # Verify model 2 updates
         model2_updated = built_in_models["test-model-2"]
+        assert model2_updated.updated_at > model2_initial_updated_at
         actual_prices_2_updated = self._extract_token_prices(model2_updated)
         expected_prices_2_updated = {
             ("input", True): 0.000005,  # Same
@@ -728,3 +719,64 @@ class TestEnsureBuiltinEvaluators:
         assert builtin_count == registry_count, (
             f"Expected {registry_count} builtin evaluators after multiple syncs, got {builtin_count}"
         )
+
+
+class TestEnsureUserFeedbackAnnotationConfig:
+    async def test_ensure_user_feedback_annotation_config_seeds_if_absent(
+        self,
+        db: DbSessionFactory,
+    ) -> None:
+        from phoenix.db.facilitator import _ensure_user_feedback_annotation_config
+        from phoenix.db.types.annotation_configs import (
+            CategoricalAnnotationConfig,
+            OptimizationDirection,
+        )
+
+        await _ensure_user_feedback_annotation_config(db)
+
+        async with db() as session:
+            annotation_config = await session.scalar(
+                select(models.AnnotationConfig).where(
+                    models.AnnotationConfig.name == "user_feedback"
+                )
+            )
+
+        assert annotation_config is not None
+        assert isinstance(annotation_config.config, CategoricalAnnotationConfig)
+        assert annotation_config.config.optimization_direction == OptimizationDirection.MAXIMIZE
+        assert [(value.label, value.score) for value in annotation_config.config.values] == [
+            ("positive", 1.0),
+            ("negative", 0.0),
+        ]
+
+    async def test_ensure_user_feedback_annotation_config_leaves_existing_config_unchanged(
+        self,
+        db: DbSessionFactory,
+    ) -> None:
+        from phoenix.db.facilitator import _ensure_user_feedback_annotation_config
+        from phoenix.db.types.annotation_configs import (
+            AnnotationType,
+            FreeformAnnotationConfig,
+        )
+
+        async with db() as session:
+            session.add(
+                models.AnnotationConfig(
+                    name="user_feedback",
+                    config=FreeformAnnotationConfig(type=AnnotationType.FREEFORM.value),
+                )
+            )
+
+        await _ensure_user_feedback_annotation_config(db)
+
+        async with db() as session:
+            annotation_configs = list(
+                await session.scalars(
+                    select(models.AnnotationConfig).where(
+                        models.AnnotationConfig.name == "user_feedback"
+                    )
+                )
+            )
+
+        assert len(annotation_configs) == 1
+        assert isinstance(annotation_configs[0].config, FreeformAnnotationConfig)

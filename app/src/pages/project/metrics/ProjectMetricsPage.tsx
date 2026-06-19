@@ -14,13 +14,14 @@ import { ErrorBoundary } from "@phoenix/components/exception";
 import { ONE_MONTH_MS } from "@phoenix/constants/timeConstants";
 import { TopModelsByCost } from "@phoenix/pages/project/metrics/TopModelsByCost";
 import { TopModelsByToken } from "@phoenix/pages/project/metrics/TopModelsByToken";
-import { TraceErrorsTimeSeries } from "@phoenix/pages/project/metrics/TraceErrorsTimeSeries";
 
 import { LLMSpanCountTimeSeries } from "./LLMSpanCountTimeSeries";
 import { LLMSpanErrorsTimeSeries } from "./LLMSpanErrorsTimeSeries";
+import { SessionAnnotationScoreTimeSeries } from "./SessionAnnotationScoreTimeSeries";
 import { SpanAnnotationScoreTimeSeries } from "./SpanAnnotationScoreTimeSeries";
 import { ToolSpanCountTimeSeries } from "./ToolSpanCountTimeSeries";
 import { ToolSpanErrorsTimeSeries } from "./ToolSpanErrorsTimeSeries";
+import { TraceAnnotationScoreTimeSeries } from "./TraceAnnotationScoreTimeSeries";
 import { TraceCountTimeSeries } from "./TraceCountTimeSeries";
 import { TraceLatencyPercentilesTimeSeries } from "./TraceLatencyPercentilesTimeSeries";
 import { TraceTokenCostTimeSeries } from "./TraceTokenCostTimeSeries";
@@ -35,8 +36,8 @@ function MetricPanelHeader({ title, subtitle }: MetricPanelHeaderProps) {
   return (
     <div
       css={css`
-        padding: var(--global-dimension-size-100) var(--global-dimension-size-200) 0
-          var(--global-dimension-size-200);
+        padding: var(--global-dimension-size-100)
+          var(--global-dimension-size-200) 0 var(--global-dimension-size-200);
 
         display: flex;
         flex-direction: row;
@@ -175,6 +176,7 @@ export function ProjectMetricsPage() {
   }
 
   const epochTimeRange = useClosedTimeRange();
+  const { setCustomTimeRange } = useTimeRange();
 
   return (
     <main
@@ -185,16 +187,22 @@ export function ProjectMetricsPage() {
         overflow-y: auto;
       `}
     >
-      <MetricPanels projectId={projectId} epochTimeRange={epochTimeRange} />
+      <MetricPanels
+        projectId={projectId}
+        epochTimeRange={epochTimeRange}
+        onTimeRangeSelected={setCustomTimeRange}
+      />
     </main>
   );
 }
 const MetricPanels = memo(function MetricPanels({
   projectId,
   epochTimeRange,
+  onTimeRangeSelected,
 }: {
   projectId: string;
   epochTimeRange: EpochTimeRange;
+  onTimeRangeSelected: (timeRange: TimeRange) => void;
 }) {
   const timeRange = useMemo(
     () => ({
@@ -217,13 +225,11 @@ const MetricPanels = memo(function MetricPanels({
           title="Traces over time"
           subtitle="Overall volume of traces"
         >
-          <TraceCountTimeSeries projectId={projectId} timeRange={timeRange} />
-        </MetricPanel>
-        <MetricPanel
-          title="Traces with errors"
-          subtitle="Overall volume of traces with errors"
-        >
-          <TraceErrorsTimeSeries projectId={projectId} timeRange={timeRange} />
+          <TraceCountTimeSeries
+            projectId={projectId}
+            timeRange={timeRange}
+            onTimeRangeSelected={onTimeRangeSelected}
+          />
         </MetricPanel>
       </Flex>
       <Flex direction="row" gap="size-200">
@@ -231,15 +237,7 @@ const MetricPanels = memo(function MetricPanels({
           <TraceLatencyPercentilesTimeSeries
             projectId={projectId}
             timeRange={timeRange}
-          />
-        </MetricPanel>
-        <MetricPanel
-          title="Annotation scores"
-          subtitle="Average annotation scores"
-        >
-          <SpanAnnotationScoreTimeSeries
-            projectId={projectId}
-            timeRange={timeRange}
+            onTimeRangeSelected={onTimeRangeSelected}
           />
         </MetricPanel>
       </Flex>
@@ -248,6 +246,7 @@ const MetricPanels = memo(function MetricPanels({
           <TraceTokenCostTimeSeries
             projectId={projectId}
             timeRange={timeRange}
+            onTimeRangeSelected={onTimeRangeSelected}
           />
         </MetricPanel>
         <MetricPanel title="Top models by cost">
@@ -262,6 +261,7 @@ const MetricPanels = memo(function MetricPanels({
           <TraceTokenCountTimeSeries
             projectId={projectId}
             timeRange={timeRange}
+            onTimeRangeSelected={onTimeRangeSelected}
           />
         </MetricPanel>
         <MetricPanel title="Top models by tokens">
@@ -270,7 +270,11 @@ const MetricPanels = memo(function MetricPanels({
       </Flex>
       <Flex direction="row" gap="size-200">
         <MetricPanel title="LLM spans" subtitle="LLM span count over time">
-          <LLMSpanCountTimeSeries projectId={projectId} timeRange={timeRange} />
+          <LLMSpanCountTimeSeries
+            projectId={projectId}
+            timeRange={timeRange}
+            onTimeRangeSelected={onTimeRangeSelected}
+          />
         </MetricPanel>
         <MetricPanel
           title="LLM spans with errors"
@@ -279,6 +283,7 @@ const MetricPanels = memo(function MetricPanels({
           <LLMSpanErrorsTimeSeries
             projectId={projectId}
             timeRange={timeRange}
+            onTimeRangeSelected={onTimeRangeSelected}
           />
         </MetricPanel>
       </Flex>
@@ -287,6 +292,7 @@ const MetricPanels = memo(function MetricPanels({
           <ToolSpanCountTimeSeries
             projectId={projectId}
             timeRange={timeRange}
+            onTimeRangeSelected={onTimeRangeSelected}
           />
         </MetricPanel>
         <MetricPanel
@@ -296,6 +302,43 @@ const MetricPanels = memo(function MetricPanels({
           <ToolSpanErrorsTimeSeries
             projectId={projectId}
             timeRange={timeRange}
+            onTimeRangeSelected={onTimeRangeSelected}
+          />
+        </MetricPanel>
+      </Flex>
+      <Flex direction="row" gap="size-200">
+        <MetricPanel
+          title="Span annotation scores"
+          subtitle="Average span annotation scores"
+        >
+          <SpanAnnotationScoreTimeSeries
+            projectId={projectId}
+            timeRange={timeRange}
+            onTimeRangeSelected={onTimeRangeSelected}
+          />
+        </MetricPanel>
+      </Flex>
+      <Flex direction="row" gap="size-200">
+        <MetricPanel
+          title="Trace annotation scores"
+          subtitle="Average trace annotation scores"
+        >
+          <TraceAnnotationScoreTimeSeries
+            projectId={projectId}
+            timeRange={timeRange}
+            onTimeRangeSelected={onTimeRangeSelected}
+          />
+        </MetricPanel>
+      </Flex>
+      <Flex direction="row" gap="size-200">
+        <MetricPanel
+          title="Session annotation scores"
+          subtitle="Average session annotation scores"
+        >
+          <SessionAnnotationScoreTimeSeries
+            projectId={projectId}
+            timeRange={timeRange}
+            onTimeRangeSelected={onTimeRangeSelected}
           />
         </MetricPanel>
       </Flex>

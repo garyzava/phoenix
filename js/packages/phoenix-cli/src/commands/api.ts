@@ -1,3 +1,4 @@
+import { ENV_PHOENIX_API_KEY, ENV_PHOENIX_HOST } from "@arizeai/phoenix-config";
 import { Command } from "commander";
 
 import type { PhoenixConfig } from "../config";
@@ -86,7 +87,7 @@ async function apiGraphqlHandler(
       writeError({
         message: getConfigErrorMessage({
           errors: [
-            "Phoenix endpoint not configured. Set PHOENIX_HOST environment variable or use --endpoint flag.",
+            `Phoenix endpoint not configured. Set ${ENV_PHOENIX_HOST} environment variable or use --endpoint flag.`,
           ],
         }),
       });
@@ -182,8 +183,14 @@ function createApiGraphqlCommand(): Command {
         "  Auth tokens are masked by default. Use --show-token with --curl to reveal them."
     )
     .argument("<query>", "GraphQL query string")
-    .option("--endpoint <url>", "Phoenix API endpoint (or set PHOENIX_HOST)")
-    .option("--api-key <key>", "Phoenix API key (or set PHOENIX_API_KEY)")
+    .option(
+      "--endpoint <url>",
+      `Phoenix API endpoint (or set ${ENV_PHOENIX_HOST})`
+    )
+    .option(
+      "--api-key <key>",
+      `Phoenix API key (or set ${ENV_PHOENIX_API_KEY})`
+    )
     .option(
       "--curl",
       "Print the equivalent curl command instead of executing the request"

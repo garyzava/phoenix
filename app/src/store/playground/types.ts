@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { TemplateFormat } from "@phoenix/components/templateEditor/types";
-import type { InvocationParameterInput } from "@phoenix/pages/playground/invocationParameterUtils";
+import type { ProviderInvocationConfig } from "@phoenix/pages/playground/providerAdapters";
 import type { chatMessageSchema } from "@phoenix/pages/playground/schemas";
 import type { PhoenixToolEditorType } from "@phoenix/schemas/phoenixToolTypeSchemas";
 /**
@@ -11,6 +11,17 @@ import type { PhoenixToolEditorType } from "@phoenix/schemas/phoenixToolTypeSche
 export type CanonicalToolChoice = {
   type: "NONE" | "ZERO_OR_MORE" | "ONE_OR_MORE" | "SPECIFIC_FUNCTION";
   functionName?: string;
+};
+
+/**
+ * Name/description/metadata applied to the experiments produced by the next
+ * dataset-backed run; an absent field falls back to the server default
+ * (generated name, no description, empty metadata).
+ */
+export type ExperimentScaffold = {
+  name?: string;
+  description?: string;
+  metadata?: Record<string, unknown>;
 };
 
 /**
@@ -127,11 +138,13 @@ export type ModelConfig = {
    * Null means no response format is set.
    */
   responseFormat?: CanonicalResponseFormat | null;
-  invocationParameters: InvocationParameterInput[];
+  /**
+   * Provider-owned canonical invocation configuration. UI form rows, GraphQL
+   * prompt input, and span payloads are projections of this config, not the
+   * state shape itself.
+   */
+  invocationParameters: ProviderInvocationConfig;
 };
-
-export type ModelInvocationParameterInput =
-  ModelConfig["invocationParameters"][number];
 
 /**
  * A normalized function tool. The `definition` is the *canonical* (provider-
@@ -227,6 +240,7 @@ export type PlaygroundRepetition = {
   output: ChatMessage[] | string | null;
   toolCalls: Record<ToolCallId, PartialOutputToolCall>;
   spanId: string | null;
+  traceId?: string | null;
   error: PlaygroundError | null;
   status: PlaygroundRepetitionStatus;
 };
@@ -363,6 +377,13 @@ export interface PlaygroundProps {
    * @default true
    */
   recordExperiments: boolean;
+  /**
+   * Name/description/metadata to apply to the experiments created by the next
+   * dataset-backed run. Applied identically to every comparison instance and
+   * cleared once the run consumes it.
+   * @default null
+   */
+  nextExperimentScaffold: ExperimentScaffold | null;
 }
 
 export const PlaygroundStateByDatasetIdSchema = z.record(
@@ -461,6 +482,13 @@ export interface PlaygroundState extends Omit<PlaygroundProps, "instances"> {
   externallyUpdatedMessageRevisionById: Record<number, number>;
 
   /**
+   * Per-tool revision bumped only by external programmatic edits (e.g. PXI's
+   * write_prompt_tools) that need to reset the uncontrolled tool editor. Normal
+   * typing in the editor does not update it.
+   */
+  externallyUpdatedToolRevisionById: Record<number, number>;
+
+  /**
    * A map of instance id to whether the instance is dirty
    */
   dirtyInstances: Record<number, boolean>;
@@ -542,25 +570,28 @@ export interface PlaygroundState extends Omit<PlaygroundProps, "instances"> {
     dirty: boolean | null;
   }) => void;
   /**
-   * Update the invocation parameters for a model
+   * Bump the external-update revision for the given tool ids so their
+   * uncontrolled editors remount and pick up programmatic changes. Call only
+   * for external edits (e.g. PXI writes), never for local typing.
+   */
+  markToolsExternallyUpdated: (toolIds: number[]) => void;
+  /**
+   * Replace the canonical invocation config for a model wholesale. Used for
+   * bulk hydration (saved prompt loads, span replay).
    */
   updateInstanceModelInvocationParameters: (params: {
     instanceId: number;
-    invocationParameters: InvocationParameterInput[];
+    invocationParameters: ProviderInvocationConfig;
   }) => void;
   /**
-   * Upsert an invocation parameter input for a model
+   * Set a single user-facing leaf on the canonical invocation config. Passing
+   * `value === undefined` clears the leaf when possible. Cross-field
+   * invariants are enforced inside the adapter's `writeField`.
    */
-  upsertInvocationParameterInput: (params: {
+  setInvocationParameterField: (params: {
     instanceId: number;
-    invocationParameterInput: ModelInvocationParameterInput;
-  }) => void;
-  /**
-   * Delete an invocation parameter input for a model
-   */
-  deleteInvocationParameterInput: (params: {
-    instanceId: number;
-    invocationParameterInputInvocationName: string;
+    fieldName: string;
+    value: unknown;
   }) => void;
   /**
    * Update the supported invocation parameters for a model
@@ -624,6 +655,10 @@ export interface PlaygroundState extends Omit<PlaygroundProps, "instances"> {
    */
   setVariableValue: (key: string, value: string) => void;
   /**
+   * Set multiple variable values in the input
+   */
+  setVariableValues: (values: { key: string; value: string }[]) => void;
+  /**
    * set the streaming mode for the playground
    */
   setStreaming: (streaming: boolean) => void;
@@ -635,6 +670,15 @@ export interface PlaygroundState extends Omit<PlaygroundProps, "instances"> {
    * set whether to record experiments
    */
   setRecordExperiments: (recordExperiments: boolean) => void;
+  /**
+   * Stage the name/description/metadata for the experiments created by the next
+   * dataset-backed run. Passing null clears any staged scaffold.
+   */
+  setNextExperimentScaffold: (
+    nextExperimentScaffold: ExperimentScaffold | null
+  ) => void;
+  /** Return the staged scaffold and clear it. */
+  consumeNextExperimentScaffold: () => ExperimentScaffold | null;
   /**
    * Set the max concurrency for experiment execution
    */
@@ -710,6 +754,14 @@ export interface PlaygroundState extends Omit<PlaygroundProps, "instances"> {
     instanceId: number,
     repetitionNumber: number,
     spanId: string
+  ) => void;
+  /**
+   * Set the trace id for a repetition
+   */
+  setRepetitionTraceId: (
+    instanceId: number,
+    repetitionNumber: number,
+    traceId: string
   ) => void;
   /**
    * Set the status for a repetition

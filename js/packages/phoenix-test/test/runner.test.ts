@@ -1,10 +1,11 @@
 /**
  * End-to-end test of the runner driving Vitest's own describe/test.
  *
- * `PHOENIX_TEST_TRACKING=false` is set globally so no network calls are made
+ * `PHOENIX_TEST_DRY_RUN=true` is set globally so no network calls are made
  * to a Phoenix server. We assert that the public API records the run's
  * output, annotations, and `wrapEvaluator` results into the suite registry.
  */
+import { ENV_PHOENIX_TEST_DRY_RUN } from "@arizeai/phoenix-config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { getAllSuites } from "../src/core/runner";
@@ -16,15 +17,15 @@ import {
   test as pxTest,
 } from "../src/vitest";
 
-const originalTracking = process.env.PHOENIX_TEST_TRACKING;
+const originalDryRun = process.env[ENV_PHOENIX_TEST_DRY_RUN];
 beforeAll(() => {
-  process.env.PHOENIX_TEST_TRACKING = "false";
+  process.env[ENV_PHOENIX_TEST_DRY_RUN] = "true";
 });
 afterAll(() => {
-  if (originalTracking === undefined) {
-    delete process.env.PHOENIX_TEST_TRACKING;
+  if (originalDryRun === undefined) {
+    delete process.env[ENV_PHOENIX_TEST_DRY_RUN];
   } else {
-    process.env.PHOENIX_TEST_TRACKING = originalTracking;
+    process.env[ENV_PHOENIX_TEST_DRY_RUN] = originalDryRun;
   }
 });
 

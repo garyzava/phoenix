@@ -1,15 +1,17 @@
-from collections.abc import Callable, Hashable, Iterable
+from collections.abc import Callable, Collection, Hashable, Iterable
 from datetime import datetime
 from enum import Enum
-from typing import Any, Literal, Optional, Sequence, TypeVar, Union
+from typing import Any, Literal, Optional, Sequence, TypeVar, Union, cast
 
 import sqlalchemy as sa
 from sqlalchemy import (
     Insert,
     Select,
     SQLColumnExpression,
+    Values,
     and_,
     case,
+    column,
     distinct,
     exists,
     func,
@@ -21,7 +23,7 @@ from sqlalchemy import (
     util,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import QueryableAttribute
+from sqlalchemy.orm import QueryableAttribute, aliased
 from sqlalchemy.sql.roles import InElementRole
 from typing_extensions import assert_never
 
@@ -38,6 +40,97 @@ class SupportedSQLDialect(Enum):
         if isinstance(v, str) and v and v.isascii() and not v.islower():
             return cls(v.lower())
         raise ValueError(f"`{v}` is not a supported SQL backend/dialect.")
+
+
+async def latest_code_evaluator_versions_by_evaluator_id(
+    code_evaluator_ids: list[int],
+    session: AsyncSession,
+) -> dict[int, models.CodeEvaluatorVersion]:
+    """Batch-resolve the latest CodeEvaluatorVersion row per code_evaluator_id."""
+    if not code_evaluator_ids:
+        return {}
+    distinct_ids = list(set(code_evaluator_ids))
+    dialect = SupportedSQLDialect(session.bind.dialect.name)
+    if dialect == SupportedSQLDialect.POSTGRESQL:
+        stmt = _latest_code_evaluator_versions_postgresql_stmt(distinct_ids)
+    else:
+        stmt = _latest_code_evaluator_versions_sqlite_stmt(distinct_ids)
+    return {
+        version.code_evaluator_id: version async for version in await session.stream_scalars(stmt)
+    }
+
+
+async def code_evaluator_with_latest_version_for_update(
+    session: AsyncSession,
+    code_evaluator_id: int,
+) -> Optional[tuple[models.CodeEvaluator, Optional[models.CodeEvaluatorVersion]]]:
+    """Resolve one evaluator and its latest version inside an existing write session."""
+    latest_version = aliased(models.CodeEvaluatorVersion)
+    latest_version_id = (
+        select(models.CodeEvaluatorVersion.id)
+        .where(models.CodeEvaluatorVersion.code_evaluator_id == models.CodeEvaluator.id)
+        .order_by(models.CodeEvaluatorVersion.id.desc())
+        .limit(1)
+        .correlate(models.CodeEvaluator)
+        .scalar_subquery()
+    )
+    row = (
+        await session.execute(
+            select(models.CodeEvaluator, latest_version)
+            .outerjoin(latest_version, latest_version.id == latest_version_id)
+            .where(models.CodeEvaluator.id == code_evaluator_id)
+        )
+    ).one_or_none()
+    if row is None:
+        return None
+    code_evaluator, code_evaluator_version = row
+    return cast(
+        tuple[models.CodeEvaluator, Optional[models.CodeEvaluatorVersion]],
+        (code_evaluator, code_evaluator_version),
+    )
+
+
+def _latest_code_evaluator_versions_postgresql_stmt(keys: list[int]) -> Select[Any]:
+    keys_vals = (
+        Values(column("code_evaluator_id", models.CodeEvaluatorVersion.code_evaluator_id.type))
+        .data([(key,) for key in keys])
+        .alias("keys")
+    )
+    latest = (
+        select(models.CodeEvaluatorVersion.id)
+        .where(models.CodeEvaluatorVersion.code_evaluator_id == keys_vals.c.code_evaluator_id)
+        .order_by(models.CodeEvaluatorVersion.id.desc())
+        .limit(1)
+        .correlate(keys_vals)
+        .lateral("latest")
+    )
+    return (
+        select(models.CodeEvaluatorVersion)
+        .select_from(keys_vals)
+        .join(latest, literal_column("true"))
+        .join(models.CodeEvaluatorVersion, models.CodeEvaluatorVersion.id == latest.c.id)
+    )
+
+
+def _latest_code_evaluator_versions_sqlite_stmt(keys: list[int]) -> Select[Any]:
+    ranked = (
+        select(
+            models.CodeEvaluatorVersion.id,
+            func.row_number()
+            .over(
+                partition_by=models.CodeEvaluatorVersion.code_evaluator_id,
+                order_by=models.CodeEvaluatorVersion.id.desc(),
+            )
+            .label("rn"),
+        )
+        .where(models.CodeEvaluatorVersion.code_evaluator_id.in_(keys))
+        .subquery()
+    )
+    return (
+        select(models.CodeEvaluatorVersion)
+        .join(ranked, models.CodeEvaluatorVersion.id == ranked.c.id)
+        .where(ranked.c.rn == 1)
+    )
 
 
 def get_eval_trace_ids_for_datasets(*dataset_ids: int) -> Select[tuple[Optional[str]]]:
@@ -1116,4 +1209,52 @@ def get_experiment_incomplete_runs_query(
         combined_incomplete,
         cursor_example_rowid=cursor_example_rowid,
         limit=limit,
+    )
+
+
+# Token-count aggregation helpers.  Both sum `llm_token_count_{prompt,completion}`
+# from leaf LLM spans (`span_kind = 'LLM'`) and group by the requested key.
+# Summing cumulative counts on root spans multi-counted tokens whenever frameworks
+# (e.g. smolagents) propagated LLM token attributes up through wrapping agent/tool
+# spans — the cumulative rollup at the root then included the same tokens at every
+# level of the tree (#12768).  Aggregating leaf LLM spans matches what the detailed
+# trace view surfaces and what frameworks log for a run.
+#
+# NULL columns coalesce to 0.  The GROUP BY emits no row for a key whose set of LLM
+# spans is empty (e.g. a trace whose spans are all non-LLM), so callers must
+# default missing keys to (0, 0) — an absent key means "zero", not "unknown".
+
+
+def token_counts_by_session(keys: Collection[int]) -> Select[Any]:
+    """Sum leaf-LLM token counts, grouped by session rowid.
+
+    Columns: `id_` (project_session_rowid), `prompt`, `completion`.
+    """
+    return (
+        select(
+            models.Trace.project_session_rowid.label("id_"),
+            func.sum(func.coalesce(models.Span.llm_token_count_prompt, 0)).label("prompt"),
+            func.sum(func.coalesce(models.Span.llm_token_count_completion, 0)).label("completion"),
+        )
+        .join_from(models.Span, models.Trace)
+        .where(func.upper(models.Span.span_kind) == "LLM")
+        .where(models.Trace.project_session_rowid.in_(keys))
+        .group_by(models.Trace.project_session_rowid)
+    )
+
+
+def token_counts_by_trace(keys: Collection[int]) -> Select[Any]:
+    """Sum leaf-LLM token counts, grouped by trace rowid.
+
+    Columns: `id_` (trace_rowid), `prompt`, `completion`.
+    """
+    return (
+        select(
+            models.Span.trace_rowid.label("id_"),
+            func.sum(func.coalesce(models.Span.llm_token_count_prompt, 0)).label("prompt"),
+            func.sum(func.coalesce(models.Span.llm_token_count_completion, 0)).label("completion"),
+        )
+        .where(func.upper(models.Span.span_kind) == "LLM")
+        .where(models.Span.trace_rowid.in_(keys))
+        .group_by(models.Span.trace_rowid)
     )

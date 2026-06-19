@@ -2,6 +2,7 @@ import { spawnSync } from "child_process";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
+import { ENV_EDITOR, ENV_PHOENIX_EDITOR } from "@arizeai/phoenix-config";
 import { Command } from "commander";
 
 import { ExitCode } from "../exitCodes";
@@ -274,7 +275,8 @@ function createProfileCreateCommand(): Command {
  * remaining tokens are flags that get prepended to the file path on spawn.
  */
 export function resolveEditorCommand(): { command: string; args: string[] } {
-  const raw = process.env.PHOENIX_EDITOR ?? process.env.EDITOR ?? "vi";
+  const raw =
+    process.env[ENV_PHOENIX_EDITOR] ?? process.env[ENV_EDITOR] ?? "vi";
   const parts = raw
     .trim()
     .split(/\s+/)

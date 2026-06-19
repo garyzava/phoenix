@@ -1,5 +1,43 @@
 # @arizeai/phoenix-cli
 
+## 1.5.1
+
+### Patch Changes
+
+- Updated dependencies [0347f22]
+  - @arizeai/phoenix-client@6.10.1
+
+## 1.5.0
+
+### Minor Changes
+
+- 6dceb10: Restructure annotation bulk-delete commands into entity-first compound nouns:
+  `px span delete-annotations` becomes `px span-annotations delete`,
+  `px trace delete-annotations` becomes `px trace-annotations delete`, and
+  `px session delete-annotations` becomes `px session-annotations delete`. Flag
+  set, authorization gate (`--all` XOR `[--start-time, --end-time)`), payload
+  shape, and exit codes are unchanged.
+
+  Add an optional `identifier` body field to `addTraceNote`, `addSpanNote`, and
+  `addSessionNote` (and the generated REST types). When non-empty, the note is
+  upserted on `(entity_id, name='note', identifier)` so repeated calls with the
+  same identifier overwrite the existing note instead of appending. When the
+  helper is given an `identifier`, it now also calls
+  `ensureServerCapability` against the new identifier body-parameter
+  requirement so the caller fails fast against older Phoenix servers (which
+  would otherwise silently drop the field and append an auto-generated note).
+
+### Patch Changes
+
+- Updated dependencies [6dceb10]
+  - @arizeai/phoenix-client@6.10.0
+
+## 1.4.3
+
+### Patch Changes
+
+- @arizeai/phoenix-client@6.9.3
+
 ## 1.4.2
 
 ### Patch Changes
@@ -123,6 +161,7 @@
 ### Patch Changes
 
 - b4ded15: Update package READMEs with latest capabilities
+
   - phoenix-client: Add Sessions section documenting `listSessions`, `getSession`, and `addSessionAnnotation`
   - phoenix-evals: Add full pre-built evaluators table (conciseness, correctness, document relevance, refusal, tool evaluators), fix import paths for `bindEvaluator`
   - phoenix-mcp: Expand Tool Coverage section with complete, accurate tool list
@@ -141,6 +180,7 @@
   and upgrade itself in place.
 
   The command now:
+
   - shows the current and latest published CLI versions
   - supports `--check` for status-only checks
   - updates global installs managed by `npm`, `pnpm`, and `bun`
@@ -346,6 +386,7 @@
 ### Minor Changes
 
 - 32343ff: Add datasets and experiments commands to the CLI:
+
   - `px datasets` - List all available Phoenix datasets with example counts and metadata
   - `px dataset <name-or-id>` - Fetch examples from a dataset with optional `--split` and `--version` filters
   - `px experiments --dataset <name-or-id>` - List experiments for a dataset, optionally export full experiment data to a directory

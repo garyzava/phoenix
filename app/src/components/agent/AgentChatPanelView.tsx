@@ -1,33 +1,69 @@
 import { css } from "@emotion/react";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
+import { Pressable } from "react-aria";
+import { createPortal } from "react-dom";
 import { Panel, Separator } from "react-resizable-panels";
 
 import {
+  Badge,
   Button,
   Flex,
   Icon,
   Icons,
   LinkButton,
+  RichTooltip,
   Text,
+  TooltipArrow,
+  TooltipTrigger,
 } from "@phoenix/components";
+import { fadedDividerBottomCSS } from "@phoenix/components/core/layout";
 import { compactResizeHandleCSS } from "@phoenix/components/resize/styles";
-import type { AgentSession } from "@phoenix/store/agentStore";
+import { useActiveModalPortalContainerElement } from "@phoenix/hooks/useHasOpenModal";
+import type {
+  AgentFabPlacement,
+  AgentPosition,
+  AgentSession,
+} from "@phoenix/store/agentStore";
+import type { Size } from "@phoenix/types/geometry";
 
 import { PxiGlyph } from "./PxiGlyph";
+import { ResizableFloatingPanel } from "./ResizableFloatingPanel";
 import { SessionListMenu } from "./SessionListMenu";
+import { EMPTY_SESSION_DISPLAY_NAME } from "./sessionSummaryUtils";
+
+const PANEL_HEADER_Z_INDEX = 3;
+const FLOATING_PANEL_WIDTH_PX = 520;
+const FLOATING_PANEL_HEIGHT_PX = 720;
+const FLOATING_PANEL_MIN_WIDTH_PX = 480;
+const FLOATING_PANEL_MIN_HEIGHT_PX = 520;
+
+export const DEFAULT_FLOATING_AGENT_CHAT_SIZE: Size = {
+  width: FLOATING_PANEL_WIDTH_PX,
+  height: FLOATING_PANEL_HEIGHT_PX,
+};
+
+const MIN_FLOATING_AGENT_CHAT_SIZE: Size = {
+  width: FLOATING_PANEL_MIN_WIDTH_PX,
+  height: FLOATING_PANEL_MIN_HEIGHT_PX,
+};
 
 const panelHeaderCSS = css`
-  position: relative;
-  z-index: 2;
-  display: flex;
+  ${fadedDividerBottomCSS}
+  box-sizing: border-box;
+  flex: none;
+  z-index: ${PANEL_HEADER_Z_INDEX};
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
+  column-gap: var(--global-dimension-size-100);
+  min-height: var(--global-dimension-size-600);
   padding: var(--global-dimension-size-100) var(--global-dimension-size-150);
-  border-bottom: 1px solid var(--global-border-color-default);
+  background: var(--global-background-color-default);
 `;
 
 const panelHeaderActionsCSS = css`
-  flex-shrink: 0;
+  justify-self: end;
+  min-width: max-content;
 `;
 
 const sessionHeadingCSS = css`
@@ -49,27 +85,44 @@ const panelContentCSS = css`
 `;
 
 /**
- * Shared header for PXI chat surfaces.
+ * Shared header for assistant chat surfaces.
  */
 export function AgentChatHeader({
   sessionDisplayName,
   orderedSessions,
   activeSessionId,
+  showSessionHistory,
+  position,
+  isPositionChangeDisabled = false,
   onSelectSession,
   onDeleteSession,
   onCreateSession,
+  onPositionChange,
   onClose,
 }: {
   sessionDisplayName: string;
   orderedSessions: AgentSession[];
   activeSessionId: string | null;
+  showSessionHistory: boolean;
+  position?: AgentPosition;
+  isPositionChangeDisabled?: boolean;
   onSelectSession: (sessionId: string | null) => void;
   onDeleteSession: (sessionId: string) => void;
   onCreateSession: () => void;
+  onPositionChange?: (position: AgentPosition) => void;
   onClose: () => void;
 }) {
+  const nextPosition = position === "pinned" ? "detached" : "pinned";
+  const positionToggleLabel =
+    position === "pinned"
+      ? "Switch assistant to floating panel"
+      : "Pin assistant to side";
+  // Only surface the beta badge on the empty/new session, where there is no
+  // summary yet competing for space in the header.
+  const showBetaBadge = sessionDisplayName === EMPTY_SESSION_DISPLAY_NAME;
+
   return (
-    <div css={panelHeaderCSS}>
+    <div className="agent-chat-panel__header" css={panelHeaderCSS}>
       <Flex direction="row" alignItems="center" gap="size-50" minWidth={0}>
         <PxiGlyph
           fill="var(--global-text-color-900)"
@@ -80,6 +133,29 @@ export function AgentChatHeader({
         <Text weight="heavy" css={sessionHeadingCSS} title={sessionDisplayName}>
           {sessionDisplayName}
         </Text>
+        {showBetaBadge ? (
+          <TooltipTrigger delay={0}>
+            <Pressable>
+              <span
+                role="button"
+                tabIndex={0}
+                css={css`
+                  display: inline-flex;
+                  flex: none;
+                  cursor: default;
+                `}
+              >
+                <Badge variant="info">Beta</Badge>
+              </span>
+            </Pressable>
+            <RichTooltip>
+              <TooltipArrow />
+              <Text size="XS">
+                The assistant is in beta — expect changes as it evolves.
+              </Text>
+            </RichTooltip>
+          </TooltipTrigger>
+        ) : null}
       </Flex>
       <Flex
         direction="row"
@@ -87,12 +163,14 @@ export function AgentChatHeader({
         gap="size-50"
         css={panelHeaderActionsCSS}
       >
-        <SessionListMenu
-          sessions={orderedSessions}
-          activeSessionId={activeSessionId}
-          onSelectSession={onSelectSession}
-          onDeleteSession={onDeleteSession}
-        />
+        {showSessionHistory ? (
+          <SessionListMenu
+            sessions={orderedSessions}
+            activeSessionId={activeSessionId}
+            onSelectSession={onSelectSession}
+            onDeleteSession={onDeleteSession}
+          />
+        ) : null}
         <Button
           variant="quiet"
           size="S"
@@ -104,13 +182,38 @@ export function AgentChatHeader({
           variant="quiet"
           size="S"
           to="/settings/agents"
-          aria-label="Agent settings"
+          aria-label="Assistant settings"
           leadingVisual={<Icon svg={<Icons.OptionsOutline />} />}
         />
+        {position != null && onPositionChange != null ? (
+          <Button
+            variant="quiet"
+            size="S"
+            aria-label={positionToggleLabel}
+            isDisabled={isPositionChangeDisabled}
+            onPress={() => {
+              if (isPositionChangeDisabled) {
+                return;
+              }
+              onPositionChange(nextPosition);
+            }}
+            leadingVisual={
+              <Icon
+                svg={
+                  position === "pinned" ? (
+                    <Icons.CollapseOutline />
+                  ) : (
+                    <Icons.SidebarAttachRight />
+                  )
+                }
+              />
+            }
+          />
+        ) : null}
         <Button
           variant="quiet"
           size="S"
-          aria-label="Close agent chat"
+          aria-label="Close assistant"
           onPress={onClose}
           leadingVisual={<Icon svg={<Icons.CloseOutline />} />}
         />
@@ -120,7 +223,7 @@ export function AgentChatHeader({
 }
 
 /**
- * Shared content frame for the docked and embedded PXI surfaces.
+ * Shared content frame for the docked and embedded assistant surfaces.
  */
 function AgentChatFrame({
   panelId,
@@ -163,6 +266,51 @@ export function DockedAgentChatFrame({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Presentational shell for the floating assistant panel.
+ */
+export function FloatingAgentChatFrame({
+  boundaryRef,
+  children,
+  layer = "content",
+  placement,
+  size = DEFAULT_FLOATING_AGENT_CHAT_SIZE,
+  onSizeChange,
+  isForcedFloating = false,
+}: {
+  boundaryRef?: RefObject<HTMLElement | null>;
+  children: ReactNode;
+  layer?: "content" | "modal";
+  placement: AgentFabPlacement;
+  size?: Size;
+  onSizeChange?: (size: Size) => void;
+  isForcedFloating?: boolean;
+}) {
+  const activeModalPortalContainer = useActiveModalPortalContainerElement();
+  const panel = (
+    <ResizableFloatingPanel
+      boundaryRef={boundaryRef}
+      layer={layer}
+      minSize={MIN_FLOATING_AGENT_CHAT_SIZE}
+      placement={placement}
+      size={size}
+      onSizeChange={onSizeChange}
+      // Modal-layer surfaces share the modal-layer FAB's viewport positioning.
+      // Drawer-forced content-layer panels stay content-bound so they remain
+      // aligned with the content-layer FAB.
+      anchorToViewport={isForcedFloating && layer === "modal"}
+    >
+      {children}
+    </ResizableFloatingPanel>
+  );
+
+  if (layer !== "modal") {
+    return panel;
+  }
+
+  return createPortal(panel, activeModalPortalContainer ?? document.body);
+}
+
 const tracePanelContentCSS = css`
   display: flex;
   flex-direction: column;
@@ -175,7 +323,7 @@ const tracePanelContentCSS = css`
 `;
 
 /**
- * Presentational shell for the trace slideover's embedded PXI panel.
+ * Presentational shell for the trace slideover's embedded assistant panel.
  */
 export function TraceAgentChatFrame({ children }: { children: ReactNode }) {
   return (

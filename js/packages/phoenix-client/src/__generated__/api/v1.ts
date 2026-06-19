@@ -388,7 +388,11 @@ export interface paths {
         delete: operations["deleteExperiment"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update an experiment by ID
+         * @description Partially update an experiment's name, description, and/or metadata. Only the fields included in the request body are changed; omitted fields are left as-is. Patching an ephemeral experiment refreshes its last-update timestamp, which extends the window before it is swept away.
+         */
+        patch: operations["updateExperiment"];
         trace?: never;
     };
     "/v1/experiments/{experiment_id}/incomplete-runs": {
@@ -573,7 +577,7 @@ export interface paths {
         put?: never;
         /**
          * Create a trace note
-         * @description Add a note annotation to a trace. Each call appends a new note with an auto-generated UUIDv4 identifier, so multiple notes accumulate on the same trace. Structured annotations, by contrast, are keyed by (name, trace_id, identifier) — re-writing the same key overwrites the existing annotation, so to keep multiple structured annotations with the same name on a trace you must supply distinct identifiers.
+         * @description Add a note annotation to a trace. By default each call appends a new note with an auto-generated UUIDv4 identifier, so multiple notes accumulate on the same trace. Callers may supply a non-empty `identifier` to upsert on (trace_id, name='note', identifier) — repeated calls with the same identifier overwrite the existing note, matching the semantics of structured annotations.
          */
         post: operations["createTraceNote"];
         delete?: never;
@@ -678,7 +682,7 @@ export interface paths {
         put?: never;
         /**
          * Create a span note
-         * @description Add a note annotation to a span. Each call appends a new note with an auto-generated UUIDv4 identifier, so multiple notes accumulate on the same span. Structured annotations, by contrast, are keyed by (name, span_id, identifier) — re-writing the same key overwrites the existing annotation, so to keep multiple structured annotations with the same name on a span you must supply distinct identifiers.
+         * @description Add a note annotation to a span. By default each call appends a new note with an auto-generated UUIDv4 identifier, so multiple notes accumulate on the same span. Callers may supply a non-empty `identifier` to upsert on (span_id, name='note', identifier) — repeated calls with the same identifier overwrite the existing note, matching the semantics of structured annotations.
          */
         post: operations["createSpanNote"];
         delete?: never;
@@ -1029,7 +1033,7 @@ export interface paths {
         put?: never;
         /**
          * Create a session note
-         * @description Add a note annotation to a session. Each call appends a new note with an auto-generated UUIDv4 identifier, so multiple notes accumulate on the same session. Structured annotations, by contrast, are keyed by (name, session_id, identifier) — re-writing the same key overwrites the existing annotation, so to keep multiple structured annotations with the same name on a session you must supply distinct identifiers.
+         * @description Add a note annotation to a session. By default each call appends a new note with an auto-generated UUIDv4 identifier, so multiple notes accumulate on the same session. Callers may supply a non-empty `identifier` to upsert on (session_id, name='note', identifier) — repeated calls with the same identifier overwrite the existing note, matching the semantics of structured annotations.
          */
         post: operations["createSessionNote"];
         delete?: never;
@@ -1294,7 +1298,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/chat": {
+    "/agents/{agent_id}/sessions/{session_id}/chat": {
         parameters: {
             query?: never;
             header?: never;
@@ -1304,24 +1308,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Chat */
-        post: operations["chat_chat_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/chat-v2": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Chat V2 */
-        post: operations["chat_v2_chat_v2_post"];
+        post: operations["chat_agents__agent_id__sessions__session_id__chat_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1400,22 +1387,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /**
-         * AgentCapabilities
-         * @description Runtime capability state sent by the browser for a chat turn.
-         */
-        AgentCapabilities: {
-            /**
-             * Bash.Retaininactivesessions
-             * @default false
-             */
-            "bash.retainInactiveSessions"?: boolean;
-            /**
-             * Graphql.Mutations
-             * @default false
-             */
-            "graphql.mutations"?: boolean;
-        };
         /**
          * AgentSpanContext
          * @description Span the user has selected.
@@ -1521,6 +1492,85 @@ export interface components {
             /** Timezone */
             timeZone: string;
         };
+        /**
+         * AssistantMessageMetadata
+         * @description Wire schema for the chat stream's `message_metadata` payload.
+         */
+        AssistantMessageMetadata: {
+            /** Sessionid */
+            sessionId: string;
+            trace?: components["schemas"]["AssistantMessageMetadataTraceIds"] | null;
+            usage?: components["schemas"]["AssistantMessageMetadataUsage"] | null;
+        };
+        /** AssistantMessageMetadataTraceIds */
+        AssistantMessageMetadataTraceIds: {
+            /** Traceid */
+            traceId: string;
+            /** Rootspanid */
+            rootSpanId: string;
+        };
+        /** AssistantMessageMetadataUsage */
+        AssistantMessageMetadataUsage: {
+            tokens: components["schemas"]["AssistantMessageMetadataUsageTokens"];
+            promptDetails?: components["schemas"]["AssistantMessageMetadataUsageTokenDetails"] | null;
+        };
+        /** AssistantMessageMetadataUsageTokenDetails */
+        AssistantMessageMetadataUsageTokenDetails: {
+            /** Cacheread */
+            cacheRead: number;
+            /** Cachewrite */
+            cacheWrite: number;
+        };
+        /** AssistantMessageMetadataUsageTokens */
+        AssistantMessageMetadataUsageTokens: {
+            /** Prompt */
+            prompt: number;
+            /** Completion */
+            completion: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * AssistantMetadataUIMessage
+         * @description `UIMessage` with `metadata` narrowed to `AssistantMessageMetadata`.
+         */
+        AssistantMetadataUIMessage: {
+            /** Id */
+            id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "system" | "user" | "assistant";
+            metadata?: components["schemas"]["AssistantMessageMetadata"] | null;
+            /** Parts */
+            parts: (components["schemas"]["TextUIPart"] | components["schemas"]["ReasoningUIPart"] | components["schemas"]["ToolInputStreamingPart"] | components["schemas"]["ToolInputAvailablePart"] | components["schemas"]["ToolOutputAvailablePart"] | components["schemas"]["ToolOutputErrorPart"] | components["schemas"]["ToolApprovalRequestedPart"] | components["schemas"]["ToolApprovalRespondedPart"] | components["schemas"]["ToolOutputDeniedPart"] | components["schemas"]["DynamicToolInputStreamingPart"] | components["schemas"]["DynamicToolInputAvailablePart"] | components["schemas"]["DynamicToolOutputAvailablePart"] | components["schemas"]["DynamicToolOutputErrorPart"] | components["schemas"]["DynamicToolApprovalRequestedPart"] | components["schemas"]["DynamicToolApprovalRespondedPart"] | components["schemas"]["DynamicToolOutputDeniedPart"] | components["schemas"]["SourceUrlUIPart"] | components["schemas"]["SourceDocumentUIPart"] | components["schemas"]["FileUIPart"] | components["schemas"]["DataUIPart"] | components["schemas"]["StepStartUIPart"])[];
+        };
+        /**
+         * BuiltInProviderModelSelection
+         * @description Chat against a Phoenix built-in provider.
+         *
+         *     Credentials and connection details (base URL, Azure endpoint, AWS
+         *     region) are resolved from the secret store first and the process
+         *     environment second. ``openai_api_type`` is honoured by the OpenAI and
+         *     Azure OpenAI branches; other providers ignore it.
+         */
+        BuiltInProviderModelSelection: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            providerType: "builtin";
+            provider: components["schemas"]["ModelProvider"];
+            /** Modelname */
+            modelName: string;
+            /**
+             * Openaiapitype
+             * @default responses
+             * @enum {string}
+             */
+            openaiApiType?: "chat_completions" | "responses";
+        };
         /** CategoricalAnnotationConfig */
         CategoricalAnnotationConfig: {
             /** Name */
@@ -1559,6 +1609,115 @@ export interface components {
             label: string;
             /** Score */
             score?: number | null;
+        };
+        /**
+         * ChatContext
+         * @description Discriminated union of every UI-state context the agent understands.
+         */
+        ChatContext: components["schemas"]["AppContext"] | components["schemas"]["ProjectContext"] | components["schemas"]["TraceContext"] | components["schemas"]["SessionContext"] | components["schemas"]["AgentSpanContext"] | components["schemas"]["PlaygroundContext"] | components["schemas"]["CodeEvaluatorContext"] | components["schemas"]["LlmEvaluatorContext"] | components["schemas"]["DatasetContext"] | components["schemas"]["GraphQLContext"] | components["schemas"]["WebAccessContext"] | components["schemas"]["SubagentsContext"];
+        /**
+         * ChatRegenerateMessage
+         * @description Regenerate message extended with Phoenix-specific fields.
+         */
+        ChatRegenerateMessage: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            trigger: "regenerate-message";
+            /** Id */
+            id: string;
+            /** Messages */
+            messages: components["schemas"]["AssistantMetadataUIMessage"][];
+            /** Messageid */
+            messageId?: string | null;
+            /**
+             * Ingesttraces
+             * @default false
+             */
+            ingestTraces?: boolean;
+            /**
+             * Exportremotetraces
+             * @default false
+             */
+            exportRemoteTraces?: boolean;
+            /** Contexts */
+            contexts?: components["schemas"]["ChatContext"][];
+            /**
+             * Editpermission
+             * @default manual
+             * @enum {string}
+             */
+            editPermission?: "manual" | "bypass";
+            /**
+             * Requestedskills
+             * @description Skills the user explicitly requested via the prompt's slash-command affordance. The server force-loads each available skill by injecting a synthetic load_skill tool call/result at the tail of the message history. Unknown or context-unavailable names are ignored.
+             */
+            requestedSkills?: string[];
+            /** Model */
+            model: components["schemas"]["CustomProviderModelSelection"] | components["schemas"]["BuiltInProviderModelSelection"];
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * ChatRequest
+         * @description Discriminated union of chat request payloads.
+         */
+        ChatRequest: components["schemas"]["ChatSubmitMessage"] | components["schemas"]["ChatRegenerateMessage"];
+        /**
+         * ChatSubmitMessage
+         * @description Submit message extended with Phoenix-specific fields.
+         */
+        ChatSubmitMessage: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            trigger: "submit-message";
+            /** Id */
+            id: string;
+            /** Messages */
+            messages: components["schemas"]["AssistantMetadataUIMessage"][];
+            /**
+             * Ingesttraces
+             * @default false
+             */
+            ingestTraces?: boolean;
+            /**
+             * Exportremotetraces
+             * @default false
+             */
+            exportRemoteTraces?: boolean;
+            /** Contexts */
+            contexts?: components["schemas"]["ChatContext"][];
+            /**
+             * Editpermission
+             * @default manual
+             * @enum {string}
+             */
+            editPermission?: "manual" | "bypass";
+            /**
+             * Requestedskills
+             * @description Skills the user explicitly requested via the prompt's slash-command affordance. The server force-loads each available skill by injecting a synthetic load_skill tool call/result at the tail of the message history. Unknown or context-unavailable names are ignored.
+             */
+            requestedSkills?: string[];
+            /** Model */
+            model: components["schemas"]["CustomProviderModelSelection"] | components["schemas"]["BuiltInProviderModelSelection"];
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * CodeEvaluatorContext
+         * @description Code-evaluator create/edit form mounted in the current browser route.
+         */
+        CodeEvaluatorContext: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "code_evaluator";
+            /** Evaluatornodeid */
+            evaluatorNodeId?: string | null;
         };
         /** ContinuousAnnotationConfig */
         ContinuousAnnotationConfig: {
@@ -1776,6 +1935,21 @@ export interface components {
             data: components["schemas"]["LocalUser"] | components["schemas"]["OAuth2User"] | components["schemas"]["LDAPUser"];
         };
         /**
+         * CustomProviderModelSelection
+         * @description Chat against a stored custom provider record.
+         */
+        CustomProviderModelSelection: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            providerType: "custom";
+            /** Providerid */
+            providerId: string;
+            /** Modelname */
+            modelName: string;
+        };
+        /**
          * DataUIPart
          * @description Data part with dynamic type based on data name.
          */
@@ -1811,6 +1985,26 @@ export interface components {
             updated_at: string;
             /** Example Count */
             example_count: number;
+        };
+        /**
+         * DatasetContext
+         * @description Dataset the user is currently viewing or has bound to a workflow.
+         *
+         *     Carries the dataset's relay node id and, when known, the active version
+         *     node id. These IDs scope the create-form handoff link and the sampling of
+         *     active dataset examples used as prompt context; the dataset schema itself
+         *     is open.
+         */
+        DatasetContext: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "dataset";
+            /** Datasetnodeid */
+            datasetNodeId: string;
+            /** Datasetversionnodeid */
+            datasetVersionNodeId?: string | null;
         };
         /** DatasetExample */
         DatasetExample: {
@@ -1905,6 +2099,8 @@ export interface components {
             toolName: string;
             /** Toolcallid */
             toolCallId: string;
+            /** Title */
+            title?: string | null;
             /**
              * State
              * @default approval-requested
@@ -1913,6 +2109,8 @@ export interface components {
             state?: "approval-requested";
             /** Input */
             input: unknown;
+            /** Providerexecuted */
+            providerExecuted?: boolean | null;
             /** Callprovidermetadata */
             callProviderMetadata?: {
                 [key: string]: {
@@ -1937,6 +2135,8 @@ export interface components {
             toolName: string;
             /** Toolcallid */
             toolCallId: string;
+            /** Title */
+            title?: string | null;
             /**
              * State
              * @default approval-responded
@@ -1945,6 +2145,8 @@ export interface components {
             state?: "approval-responded";
             /** Input */
             input: unknown;
+            /** Providerexecuted */
+            providerExecuted?: boolean | null;
             /** Callprovidermetadata */
             callProviderMetadata?: {
                 [key: string]: {
@@ -1969,6 +2171,8 @@ export interface components {
             toolName: string;
             /** Toolcallid */
             toolCallId: string;
+            /** Title */
+            title?: string | null;
             /**
              * State
              * @default input-available
@@ -1977,6 +2181,8 @@ export interface components {
             state?: "input-available";
             /** Input */
             input: unknown;
+            /** Providerexecuted */
+            providerExecuted?: boolean | null;
             /** Callprovidermetadata */
             callProviderMetadata?: {
                 [key: string]: {
@@ -2001,6 +2207,8 @@ export interface components {
             toolName: string;
             /** Toolcallid */
             toolCallId: string;
+            /** Title */
+            title?: string | null;
             /**
              * State
              * @default input-streaming
@@ -2009,6 +2217,8 @@ export interface components {
             state?: "input-streaming";
             /** Input */
             input?: unknown | null;
+            /** Providerexecuted */
+            providerExecuted?: boolean | null;
             /** Callprovidermetadata */
             callProviderMetadata?: {
                 [key: string]: {
@@ -2033,6 +2243,8 @@ export interface components {
             toolName: string;
             /** Toolcallid */
             toolCallId: string;
+            /** Title */
+            title?: string | null;
             /**
              * State
              * @default output-available
@@ -2043,6 +2255,8 @@ export interface components {
             input: unknown;
             /** Output */
             output: unknown;
+            /** Providerexecuted */
+            providerExecuted?: boolean | null;
             /** Callprovidermetadata */
             callProviderMetadata?: {
                 [key: string]: {
@@ -2069,6 +2283,8 @@ export interface components {
             toolName: string;
             /** Toolcallid */
             toolCallId: string;
+            /** Title */
+            title?: string | null;
             /**
              * State
              * @default output-denied
@@ -2077,6 +2293,8 @@ export interface components {
             state?: "output-denied";
             /** Input */
             input: unknown;
+            /** Providerexecuted */
+            providerExecuted?: boolean | null;
             /** Callprovidermetadata */
             callProviderMetadata?: {
                 [key: string]: {
@@ -2101,6 +2319,8 @@ export interface components {
             toolName: string;
             /** Toolcallid */
             toolCallId: string;
+            /** Title */
+            title?: string | null;
             /**
              * State
              * @default output-error
@@ -2111,6 +2331,8 @@ export interface components {
             input: unknown;
             /** Errortext */
             errorText: string;
+            /** Providerexecuted */
+            providerExecuted?: boolean | null;
             /** Callprovidermetadata */
             callProviderMetadata?: {
                 [key: string]: {
@@ -2137,6 +2359,16 @@ export interface components {
              * @description The ID of the dataset version associated with the experiment
              */
             dataset_version_id: string;
+            /**
+             * Name
+             * @description The name of the experiment
+             */
+            name: string;
+            /**
+             * Description
+             * @description The description of the experiment
+             */
+            description: string | null;
             /**
              * Repetitions
              * @description Number of times the experiment is repeated
@@ -2290,6 +2522,13 @@ export interface components {
             type: "FREEFORM";
             /** Description */
             description?: string | null;
+            optimization_direction?: components["schemas"]["OptimizationDirection"] | null;
+            /** Threshold */
+            threshold?: number | null;
+            /** Lower Bound */
+            lower_bound?: number | null;
+            /** Upper Bound */
+            upper_bound?: number | null;
             /** Id */
             id: string;
         };
@@ -2304,6 +2543,13 @@ export interface components {
             type: "FREEFORM";
             /** Description */
             description?: string | null;
+            optimization_direction?: components["schemas"]["OptimizationDirection"] | null;
+            /** Threshold */
+            threshold?: number | null;
+            /** Lower Bound */
+            lower_bound?: number | null;
+            /** Upper Bound */
+            upper_bound?: number | null;
         };
         /** GetAnnotationConfigResponseBody */
         GetAnnotationConfigResponseBody: {
@@ -2404,6 +2650,19 @@ export interface components {
         GetViewerResponseBody: {
             /** Data */
             data: components["schemas"]["LocalUser"] | components["schemas"]["OAuth2User"] | components["schemas"]["LDAPUser"] | components["schemas"]["AnonymousUser"];
+        };
+        /**
+         * GraphQLContext
+         * @description GraphQL runtime state.
+         */
+        GraphQLContext: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "graphql";
+            /** Mutationsenabled */
+            mutationsEnabled: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2560,6 +2819,19 @@ export interface components {
             data: components["schemas"]["Experiment"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /**
+         * LlmEvaluatorContext
+         * @description LLM-evaluator create/edit form mounted in the current browser route.
+         */
+        LlmEvaluatorContext: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "llm_evaluator";
+            /** Evaluatornodeid */
+            evaluatorNodeId?: string | null;
         };
         /** LocalUser */
         LocalUser: {
@@ -2883,6 +3155,21 @@ export interface components {
             message?: string | null;
         };
         /**
+         * PlaygroundBuiltinModelContext
+         * @description Built-in playground model selection.
+         */
+        PlaygroundBuiltinModelContext: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "builtin";
+            /** Provider */
+            provider: string;
+            /** Modelname */
+            modelName: string;
+        };
+        /**
          * PlaygroundContext
          * @description Playground prompt editor state mounted in the current browser route.
          */
@@ -2892,8 +3179,108 @@ export interface components {
              * @enum {string}
              */
             type: "playground";
-            /** Instanceids */
-            instanceIds: number[];
+            /**
+             * Recordexperiments
+             * @default true
+             */
+            recordExperiments?: boolean;
+            /**
+             * Repetitions
+             * @default 1
+             */
+            repetitions?: number;
+            nextExperimentScaffold?: components["schemas"]["PlaygroundExperimentScaffoldContext"] | null;
+            /** Instances */
+            instances?: components["schemas"]["PlaygroundInstanceContext"][];
+            /** Evaluators */
+            evaluators?: components["schemas"]["PlaygroundEvaluatorContext"][];
+        };
+        /**
+         * PlaygroundCustomProviderModelContext
+         * @description Custom-provider playground model selection.
+         */
+        PlaygroundCustomProviderModelContext: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "custom";
+            /** Customproviderid */
+            customProviderId: string;
+            /** Customprovidername */
+            customProviderName: string;
+            /** Provider */
+            provider: string;
+            /** Modelname */
+            modelName: string;
+        };
+        /**
+         * PlaygroundEvaluatorContext
+         * @description One dataset evaluator on the mounted playground's roster. ``name`` is
+         *     user-controlled; sanitize at every model-visible boundary.
+         */
+        PlaygroundEvaluatorContext: {
+            /** Datasetevaluatorid */
+            datasetEvaluatorId: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "LLM" | "CODE" | "BUILTIN";
+            /** Isbuiltin */
+            isBuiltin: boolean;
+            /** Isapplied */
+            isApplied: boolean;
+        };
+        /**
+         * PlaygroundExperimentScaffoldContext
+         * @description Experiment name/description/metadata the user has staged for the playground's
+         *     *next* dataset-backed run, before that run has started.
+         *
+         *     The playground UI lets the user pre-set how the next recorded run's experiment
+         *     will be named, described, and tagged (via the ``set_playground_experiment_recording``
+         *     tool or the recording form). That staged state is surfaced here so the agent can
+         *     see what is already set and avoid re-staging it.
+         *
+         *     Field semantics:
+         *     - ``name`` / ``description``: the staged values, surfaced to the model verbatim,
+         *       or ``None`` when the user has not staged them.
+         *     - ``has_metadata``: a presence flag, not the value. Only *whether* metadata has
+         *       been staged is model-relevant (so the agent knows not to re-attach it); the
+         *       metadata object itself is deliberately kept out of the prompt.
+         *
+         *     A field left unstaged (``None`` / ``False``) falls back to the server default when
+         *     the run starts. The scaffold is consumed once that next run begins.
+         */
+        PlaygroundExperimentScaffoldContext: {
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+            /**
+             * Hasmetadata
+             * @default false
+             */
+            hasMetadata?: boolean;
+        };
+        /**
+         * PlaygroundInstanceContext
+         * @description One mounted playground instance and its current model selection.
+         *
+         *     ``experiment_id`` carries the relay node id of the experiment produced by
+         *     this instance's last dataset-backed run, or ``None`` when the instance has
+         *     not produced one. Ephemeral experiments are included: they remain queryable
+         *     until the server sweeps them ~24h after their last update.
+         */
+        PlaygroundInstanceContext: {
+            /** Instanceid */
+            instanceId: number;
+            /** Model */
+            model?: (components["schemas"]["PlaygroundBuiltinModelContext"] | components["schemas"]["PlaygroundCustomProviderModelContext"]) | null;
+            /** Experimentid */
+            experimentId?: string | null;
         };
         /** Project */
         Project: {
@@ -3820,6 +4207,21 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /**
+         * SessionContext
+         * @description Session the user is currently viewing.
+         */
+        SessionContext: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "session";
+            /** Projectnodeid */
+            projectNodeId: string;
+            /** Sessionnodeid */
+            sessionNodeId: string;
+        };
         /** SessionData */
         SessionData: {
             /** Id */
@@ -3871,6 +4273,12 @@ export interface components {
              * @description The note text to add to the session
              */
             note: string;
+            /**
+             * Identifier
+             * @description Optional caller-supplied identifier. When non-empty, the note is upserted on (session_id, name='note', identifier) — repeated calls with the same identifier overwrite the existing note. When omitted or empty, the server stamps a unique 'px-session-note:<uuid>' identifier so each call appends a new note.
+             * @default
+             */
+            identifier?: string;
         };
         /** SessionTraceData */
         SessionTraceData: {
@@ -4214,6 +4622,12 @@ export interface components {
              * @description The note text to add to the span
              */
             note: string;
+            /**
+             * Identifier
+             * @description Optional caller-supplied identifier. When non-empty, the note is upserted on (span_id, name='note', identifier) — repeated calls with the same identifier overwrite the existing note. When omitted or empty, the server stamps a unique 'px-span-note:<uuid>' identifier so each call appends a new note.
+             * @default
+             */
+            identifier?: string;
         };
         /** SpansResponseBody */
         SpansResponseBody: {
@@ -4233,6 +4647,19 @@ export interface components {
              * @constant
              */
             type?: "step-start";
+        };
+        /**
+         * SubagentsContext
+         * @description User's per-turn request to expose the subagent-spawning tool.
+         */
+        SubagentsContext: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "subagents";
+            /** Enabled */
+            enabled: boolean;
         };
         /** TextContentPart */
         TextContentPart: {
@@ -4283,6 +4710,8 @@ export interface components {
             type: string;
             /** Toolcallid */
             toolCallId: string;
+            /** Title */
+            title?: string | null;
             /**
              * State
              * @default approval-requested
@@ -4323,6 +4752,8 @@ export interface components {
             type: string;
             /** Toolcallid */
             toolCallId: string;
+            /** Title */
+            title?: string | null;
             /**
              * State
              * @default approval-responded
@@ -4375,6 +4806,8 @@ export interface components {
             type: string;
             /** Toolcallid */
             toolCallId: string;
+            /** Title */
+            title?: string | null;
             /**
              * State
              * @default input-available
@@ -4403,6 +4836,8 @@ export interface components {
             type: string;
             /** Toolcallid */
             toolCallId: string;
+            /** Title */
+            title?: string | null;
             /**
              * State
              * @default input-streaming
@@ -4431,6 +4866,8 @@ export interface components {
             type: string;
             /** Toolcallid */
             toolCallId: string;
+            /** Title */
+            title?: string | null;
             /**
              * State
              * @default output-available
@@ -4463,6 +4900,8 @@ export interface components {
             type: string;
             /** Toolcallid */
             toolCallId: string;
+            /** Title */
+            title?: string | null;
             /**
              * State
              * @default output-denied
@@ -4491,6 +4930,8 @@ export interface components {
             type: string;
             /** Toolcallid */
             toolCallId: string;
+            /** Title */
+            title?: string | null;
             /**
              * State
              * @default output-error
@@ -4685,6 +5126,12 @@ export interface components {
              * @description The note text to add to the trace
              */
             note: string;
+            /**
+             * Identifier
+             * @description Optional caller-supplied identifier. When non-empty, the note is upserted on (trace_id, name='note', identifier) — repeated calls with the same identifier overwrite the existing note. When omitted or empty, the server stamps a unique 'px-trace-note:<uuid>' identifier so each call appends a new note.
+             * @default
+             */
+            identifier?: string;
         };
         /** TraceSpanData */
         TraceSpanData: {
@@ -4732,6 +5179,33 @@ export interface components {
         UpdateAnnotationConfigResponseBody: {
             /** Data */
             data: components["schemas"]["CategoricalAnnotationConfig"] | components["schemas"]["ContinuousAnnotationConfig"] | components["schemas"]["FreeformAnnotationConfig"];
+        };
+        /**
+         * UpdateExperimentRequestBody
+         * @description Fields to update on an experiment. Omit a field to leave it unchanged.
+         */
+        UpdateExperimentRequestBody: {
+            /**
+             * Name
+             * @description New name for the experiment (null is rejected; name is required)
+             */
+            name?: string | null;
+            /**
+             * Description
+             * @description New description for the experiment (null clears the description)
+             */
+            description?: string | null;
+            /**
+             * Metadata
+             * @description New metadata object for the experiment (replaces the existing metadata as a whole; null is rejected)
+             */
+            metadata?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** UpdateExperimentResponseBody */
+        UpdateExperimentResponseBody: {
+            data: components["schemas"]["Experiment"];
         };
         /** UpdateProjectRequestBody */
         UpdateProjectRequestBody: {
@@ -4853,50 +5327,17 @@ export interface components {
             ctx?: Record<string, unknown>;
         };
         /**
-         * _RegenerateMessage
-         * @description Regenerate message extended with Phoenix-specific fields.
+         * WebAccessContext
+         * @description User's per-turn request to expose web search / fetch tools.
          */
-        _RegenerateMessage: {
+        WebAccessContext: {
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            trigger: "regenerate-message";
-            /** Id */
-            id: string;
-            /** Messages */
-            messages: components["schemas"]["UIMessage"][];
-            /** Messageid */
-            messageId?: string | null;
-            /** Contexts */
-            contexts?: (components["schemas"]["AppContext"] | components["schemas"]["ProjectContext"] | components["schemas"]["TraceContext"] | components["schemas"]["AgentSpanContext"] | components["schemas"]["PlaygroundContext"])[];
-            capabilities?: components["schemas"]["AgentCapabilities"];
-            /** Sessionid */
-            sessionId: string;
-        } & {
-            [key: string]: unknown;
-        };
-        /**
-         * _SubmitMessage
-         * @description Submit message extended with Phoenix-specific fields.
-         */
-        _SubmitMessage: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            trigger: "submit-message";
-            /** Id */
-            id: string;
-            /** Messages */
-            messages: components["schemas"]["UIMessage"][];
-            /** Contexts */
-            contexts?: (components["schemas"]["AppContext"] | components["schemas"]["ProjectContext"] | components["schemas"]["TraceContext"] | components["schemas"]["AgentSpanContext"] | components["schemas"]["PlaygroundContext"])[];
-            capabilities?: components["schemas"]["AgentCapabilities"];
-            /** Sessionid */
-            sessionId: string;
-        } & {
-            [key: string]: unknown;
+            type: "web_access";
+            /** Enabled */
+            enabled: boolean;
         };
         /**
          * _SummarizeRequest
@@ -4906,13 +5347,38 @@ export interface components {
          *     the structured-output tool schema.
          */
         _SummarizeRequest: {
+            /**
+             * Ingesttraces
+             * @default false
+             */
+            ingestTraces?: boolean;
+            /**
+             * Exportremotetraces
+             * @default false
+             */
+            exportRemoteTraces?: boolean;
             /** Messages */
             messages: components["schemas"]["UIMessage"][];
+            /** Model */
+            model: components["schemas"]["CustomProviderModelSelection"] | components["schemas"]["BuiltInProviderModelSelection"];
         };
         /** _SummarizeResponse */
         _SummarizeResponse: {
             /** Summary */
             summary: string;
+        };
+        /**
+         * ToolCallProviderMetadata
+         * @description Payload Phoenix stamps under the ``phoenix`` namespace of Vercel AI
+         *     ``providerMetadata`` on tool-call chunks (``tool-input-start`` and
+         *     ``tool-input-available``).
+         */
+        ToolCallProviderMetadata: {
+            /**
+             * Tool Execution Environment
+             * @enum {string}
+             */
+            tool_execution_environment: "client" | "server";
         };
     };
     responses: never;
@@ -5142,7 +5608,7 @@ export interface operations {
                 span_ids?: string[] | null;
                 /** @description Optional list of annotation identifiers to filter by. Each value must be non-empty. If omitted, `span_ids` must be supplied. When combined with `span_ids`, results are the AND-intersection of both filters. */
                 identifier?: string[] | null;
-                /** @description Optional list of annotation names to include. If provided, only annotations with these names will be returned. 'note' annotations are excluded by default unless explicitly included in this list. */
+                /** @description Optional list of annotation names to include. If provided, only annotations with these names will be returned (allowlist). When omitted, the response includes every matching row regardless of name (no annotation names are excluded by default). */
                 include_annotation_names?: string[] | null;
                 /** @description Optional list of annotation names to exclude from results. */
                 exclude_annotation_names?: string[] | null;
@@ -5266,7 +5732,7 @@ export interface operations {
                 trace_ids?: string[] | null;
                 /** @description Optional list of annotation identifiers to filter by. Each value must be non-empty. If omitted, `trace_ids` must be supplied. When combined with `trace_ids`, results are the AND-intersection of both filters. */
                 identifier?: string[] | null;
-                /** @description Optional list of annotation names to include. If provided, only annotations with these names will be returned. 'note' annotations are excluded by default unless explicitly included in this list. */
+                /** @description Optional list of annotation names to include. If provided, only annotations with these names will be returned (allowlist). When omitted, the response includes every matching row regardless of name (no annotation names are excluded by default). */
                 include_annotation_names?: string[] | null;
                 /** @description Optional list of annotation names to exclude from results. */
                 exclude_annotation_names?: string[] | null;
@@ -5390,7 +5856,7 @@ export interface operations {
                 session_ids?: string[] | null;
                 /** @description Optional list of annotation identifiers to filter by. Each value must be non-empty. If omitted, `session_ids` must be supplied. When combined with `session_ids`, results are the AND-intersection of both filters. */
                 identifier?: string[] | null;
-                /** @description Optional list of annotation names to include. If provided, only annotations with these names will be returned. 'note' annotations are excluded by default unless explicitly included in this list. */
+                /** @description Optional list of annotation names to include. If provided, only annotations with these names will be returned (allowlist). When omitted, the response includes every matching row regardless of name (no annotation names are excluded by default). */
                 include_annotation_names?: string[] | null;
                 /** @description Optional list of annotation names to exclude from results. */
                 exclude_annotation_names?: string[] | null;
@@ -6209,6 +6675,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateExperiment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateExperimentRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Experiment updated successfully */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateExperimentResponseBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Experiment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Invalid experiment ID or request body */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
         };
@@ -8723,57 +9242,19 @@ export interface operations {
             };
         };
     };
-    chat_chat_post: {
+    chat_agents__agent_id__sessions__session_id__chat_post: {
         parameters: {
-            query: {
-                provider_type: "custom" | "builtin";
-                model_name: string;
-                provider_id?: string | null;
-                provider?: components["schemas"]["ModelProvider"] | null;
-                openai_api_type?: "chat_completions" | "responses";
-            };
+            query?: never;
             header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
+            path: {
+                agent_id: string;
+                session_id: string;
             };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    chat_v2_chat_v2_post: {
-        parameters: {
-            query: {
-                provider_type: "custom" | "builtin";
-                model_name: string;
-                provider_id?: string | null;
-                provider?: components["schemas"]["ModelProvider"] | null;
-                openai_api_type?: "chat_completions" | "responses";
-            };
-            header?: never;
-            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["_SubmitMessage"] | components["schemas"]["_RegenerateMessage"];
+                "application/json": components["schemas"]["ChatRequest"];
             };
         };
         responses: {
@@ -8799,13 +9280,7 @@ export interface operations {
     };
     summarize_endpoint_agents__agent_id__sessions__session_id__summary_post: {
         parameters: {
-            query: {
-                provider_type: "custom" | "builtin";
-                model_name: string;
-                provider_id?: string | null;
-                provider?: components["schemas"]["ModelProvider"] | null;
-                openai_api_type?: "chat_completions" | "responses";
-            };
+            query?: never;
             header?: never;
             path: {
                 agent_id: string;

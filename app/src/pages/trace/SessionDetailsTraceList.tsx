@@ -5,7 +5,7 @@ import {
 import { css } from "@emotion/react";
 import { isNumber, isString, throttle } from "lodash";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PreloadedQuery } from "react-relay";
 import { graphql, usePaginationFragment, usePreloadedQuery } from "react-relay";
 import {
@@ -19,19 +19,24 @@ import { useLocation, useSearchParams } from "react-router";
 
 import {
   Flex,
+  ExpandableContent,
   Icon,
   Icons,
   LinkButton,
   ListBox,
   ListBoxItem,
   Loading,
+  Modal,
+  ModalOverlay,
   Text,
   Truncate,
   View,
 } from "@phoenix/components";
 import { AnnotationSummaryGroupTokens } from "@phoenix/components/annotation/AnnotationSummaryGroup";
+import { TraceAnnotationSummaryGroupTokens } from "@phoenix/components/annotation/TraceAnnotationSummaryGroup";
 import { DynamicContent } from "@phoenix/components/DynamicContent";
 import { compactResizeHandleCSS } from "@phoenix/components/resize";
+import { EditSpanAnnotationsDialog } from "@phoenix/components/trace/EditSpanAnnotationsDialog";
 import { LatencyText } from "@phoenix/components/trace/LatencyText";
 import { SpanCumulativeTokenCount } from "@phoenix/components/trace/SpanCumulativeTokenCount";
 import { TokenCosts } from "@phoenix/components/trace/TokenCosts";
@@ -54,9 +59,9 @@ import { SESSION_DETAILS_PAGE_SIZE } from "@phoenix/pages/trace/constants";
 import { isStringKeyedObject } from "@phoenix/typeUtils";
 import { safelyParseJSON } from "@phoenix/utils/jsonUtils";
 
-import { EditSpanAnnotationsButton } from "./EditSpanAnnotationsButton";
 import { SessionViewTabs } from "./SessionViewTabs";
 import type { SessionView } from "./SessionViewTabs";
+import { TraceFeedbackActionToolbar } from "./TraceFeedbackActionToolbar";
 
 export const sessionDetailsTraceListQuery = graphql`
   query SessionDetailsTraceListQuery($id: ID!, $first: Int!) {
@@ -107,6 +112,22 @@ const messageWrapCSS = css`
   max-width: 70%;
 `;
 
+const outputMetadataMutedCSS = css`
+  .latency-text,
+  .token-count-item,
+  .token-costs-item,
+  .text,
+  .icon-wrap,
+  svg,
+  .token__text {
+    color: var(--global-text-color-700);
+    font-size: var(--global-font-size-xs);
+    line-height: var(--global-line-height-xs);
+  }
+`;
+
+const SESSION_TURN_MESSAGE_MAX_HEIGHT = 280;
+
 type RootSpanMessageRole = "INPUT" | "OUTPUT";
 
 type RootSpanMessageProps = {
@@ -124,13 +145,15 @@ function RootSpanMessage({ extra, label, role, value }: RootSpanMessageProps) {
   const isInput = role === "INPUT";
   const styles = useChatMessageStyles(isInput ? "user" : "assistant");
   const defaultLabel = isInput ? "INPUT" : "OUTPUT";
+  const overlayBackgroundColor = isInput
+    ? "var(--global-color-gray-100)"
+    : "var(--global-color-blue-100)";
   return (
     <Flex
       direction="column"
       gap="size-50"
-      alignSelf={isInput ? "start" : "end"}
       alignItems={isInput ? "start" : "end"}
-      css={messageWrapCSS}
+      width="100%"
     >
       <Flex
         direction="row"
@@ -149,7 +172,13 @@ function RootSpanMessage({ extra, label, role, value }: RootSpanMessageProps) {
         width="100%"
         {...styles}
       >
-        <DynamicContent value={value} />
+        <ExpandableContent
+          height={SESSION_TURN_MESSAGE_MAX_HEIGHT}
+          expandedBehavior="grow"
+          overlayBackgroundColor={overlayBackgroundColor}
+        >
+          <DynamicContent value={value} />
+        </ExpandableContent>
       </View>
     </Flex>
   );
@@ -172,6 +201,20 @@ function RootSpanStartTime({ rootSpan }: RootSpanProps) {
   return (
     <Text color="text-700" size="XS">
       {fullTimeFormatter(startDate)}
+    </Text>
+  );
+}
+
+function RootSpanEndTime({ rootSpan }: RootSpanProps) {
+  const { fullTimeFormatter } = useTimeFormatters();
+  if (rootSpan.endTime == null) {
+    return null;
+  }
+  const endDate = new Date(rootSpan.endTime);
+
+  return (
+    <Text color="text-700" size="XS">
+      {fullTimeFormatter(endDate)}
     </Text>
   );
 }
@@ -200,44 +243,77 @@ function RootSpanTraceLink({
 }
 
 function RootSpanOutputMetadata({ rootSpan }: RootSpanProps) {
+  const [isAnnotationDialogOpen, setIsAnnotationDialogOpen] = useState(false);
+
   return (
-    <Flex direction="column" gap="size-100">
+    <>
       <Flex
         direction="row"
         justifyContent="space-between"
-        alignItems="center"
+        alignItems="start"
         gap="size-200"
-        wrap
+        width="100%"
       >
-        <Flex direction="row" alignItems="center" gap="size-100" wrap>
-          <SpanCumulativeTokenCount
-            tokenCountTotal={rootSpan.cumulativeTokenCountTotal || 0}
-            nodeId={rootSpan.id}
-          />
-          {rootSpan.trace.costSummary?.total?.cost != null && (
-            <TraceTokenCosts
-              totalCost={rootSpan.trace.costSummary.total.cost}
-              nodeId={rootSpan.trace.id}
+        <RootSpanEndTime rootSpan={rootSpan} />
+        <Flex direction="column" alignItems="end" gap="size-100" minWidth={0}>
+          <Flex
+            direction="row"
+            justifyContent="end"
+            alignItems="center"
+            gap="size-100"
+            wrap
+            css={outputMetadataMutedCSS}
+          >
+            <SpanCumulativeTokenCount
+              tokenCountTotal={rootSpan.cumulativeTokenCountTotal || 0}
+              nodeId={rootSpan.id}
             />
-          )}
-          {rootSpan.latencyMs != null ? (
-            <LatencyText latencyMs={rootSpan.latencyMs} />
-          ) : null}
+            {rootSpan.trace.costSummary?.total?.cost != null && (
+              <TraceTokenCosts
+                totalCost={rootSpan.trace.costSummary.total.cost}
+                nodeId={rootSpan.trace.id}
+              />
+            )}
+            {rootSpan.latencyMs != null ? (
+              <LatencyText latencyMs={rootSpan.latencyMs} />
+            ) : null}
+          </Flex>
+          <TraceFeedbackActionToolbar
+            trace={rootSpan.trace}
+            onAnnotate={() => {
+              setIsAnnotationDialogOpen(true);
+            }}
+          />
         </Flex>
-        <span>
-          <EditSpanAnnotationsButton
-            size="S"
+      </Flex>
+      <ModalOverlay
+        isOpen={isAnnotationDialogOpen}
+        onOpenChange={setIsAnnotationDialogOpen}
+      >
+        <Modal variant="slideover" size="L">
+          <EditSpanAnnotationsDialog
             spanNodeId={rootSpan.id}
             projectId={rootSpan.project.id}
-            buttonText="Annotate"
           />
-        </span>
-      </Flex>
-      <AnnotationSummaryGroupTokens
-        span={rootSpan}
-        renderEmptyState={() => null}
-      />
-    </Flex>
+        </Modal>
+      </ModalOverlay>
+      <div
+        css={css`
+          align-self: start;
+        `}
+      >
+        <Flex direction="row" gap="size-50" wrap="wrap">
+          <TraceAnnotationSummaryGroupTokens
+            trace={rootSpan.trace}
+            renderEmptyState={() => null}
+          />
+          <AnnotationSummaryGroupTokens
+            span={rootSpan}
+            renderEmptyState={() => null}
+          />
+        </Flex>
+      </div>
+    </>
   );
 }
 
@@ -250,7 +326,13 @@ function SessionTurnDetail({
 
   return (
     <Flex direction="column" gap="size-200">
-      <Flex direction="column" gap="size-100" alignItems="start">
+      <Flex
+        direction="column"
+        gap="size-100"
+        alignSelf="start"
+        alignItems="start"
+        css={messageWrapCSS}
+      >
         <RootSpanMessage
           label={inputLabel}
           role="INPUT"
@@ -258,7 +340,13 @@ function SessionTurnDetail({
         />
         <RootSpanStartTime rootSpan={rootSpan} />
       </Flex>
-      <Flex direction="column" gap="size-100">
+      <Flex
+        direction="column"
+        gap="size-100"
+        alignSelf="end"
+        alignItems="end"
+        css={messageWrapCSS}
+      >
         <RootSpanMessage
           extra={<RootSpanTraceLink traceId={traceId} rootSpan={rootSpan} />}
           role="OUTPUT"
@@ -483,6 +571,8 @@ export function SessionDetailsTraceList({
               rootSpan {
                 trace {
                   id
+                  ...TraceAnnotationSummaryGroup
+                  ...TraceFeedbackActionToolbar_trace
                   costSummary {
                     total {
                       cost
@@ -508,6 +598,7 @@ export function SessionDetailsTraceList({
                 cumulativeTokenCountTotal
                 latencyMs
                 startTime
+                endTime
                 spanId
                 ...AnnotationSummaryGroup
               }

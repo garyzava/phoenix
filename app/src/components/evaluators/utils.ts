@@ -8,11 +8,54 @@ import { getInstancePromptParamsFromStore } from "@phoenix/pages/playground/play
 import type { AnnotationConfig } from "@phoenix/store/evaluatorStore";
 import type {
   ClassificationEvaluatorAnnotationConfig,
+  ContinuousEvaluatorAnnotationConfig,
   EvaluatorInputMapping,
   EvaluatorMappingSource,
   EvaluatorOptimizationDirection,
+  FreeformEvaluatorAnnotationConfig,
 } from "@phoenix/types";
 import { isObject } from "@phoenix/typeUtils";
+
+// Single source of judge tools, shared by Save and preview so the two can't diverge.
+export const buildJudgeToolFunctions = ({
+  outputConfigs,
+  includeExplanation,
+  description,
+}: {
+  outputConfigs: AnnotationConfig[];
+  includeExplanation: boolean;
+  description?: string;
+}) => {
+  const categoricalConfigs = outputConfigs.filter(
+    (c): c is ClassificationEvaluatorAnnotationConfig => "values" in c
+  );
+  return categoricalConfigs.map((config) => ({
+    function: {
+      name: config.name,
+      description: description ?? null,
+      parameters: {
+        type: "object",
+        properties: {
+          label: {
+            type: "string",
+            enum: config.values.map((value) => value.label),
+            description: config.name,
+          },
+          ...(includeExplanation
+            ? {
+                explanation: {
+                  type: "string",
+                  description: `Explanation for choosing the label "${config.name}"`,
+                },
+              }
+            : {}),
+        },
+        required: ["label", ...(includeExplanation ? ["explanation"] : [])],
+      },
+      strict: null,
+    },
+  }));
+};
 
 const createPromptVersionInput = ({
   playgroundStore,
@@ -50,36 +93,11 @@ const createPromptVersionInput = ({
     playgroundStore
   );
 
-  // Build one tool per categorical output config
-  const categoricalConfigs = outputConfigs.filter(
-    (c): c is ClassificationEvaluatorAnnotationConfig => "values" in c
-  );
-  const toolFunctions = categoricalConfigs.map((config) => ({
-    function: {
-      name: config.name,
-      description: description ?? null,
-      parameters: {
-        type: "object",
-        properties: {
-          label: {
-            type: "string",
-            enum: config.values.map((value) => value.label),
-            description: config.name,
-          },
-          ...(includeExplanation
-            ? {
-                explanation: {
-                  type: "string",
-                  description: `Explanation for choosing the label "${config.name}"`,
-                },
-              }
-            : {}),
-        },
-        required: ["label", ...(includeExplanation ? ["explanation"] : [])],
-      },
-      strict: null,
-    },
-  }));
+  const toolFunctions = buildJudgeToolFunctions({
+    outputConfigs,
+    includeExplanation,
+    description,
+  });
 
   const prunedPromptInput: CreateDatasetLLMEvaluatorInput["promptVersion"] = {
     ...promptInput,
@@ -308,9 +326,15 @@ const toAnnotationConfigInput = (
     lowerBound?: number | null;
     upperBound?: number | null;
   };
+  freeform?: {
+    name: string;
+    optimizationDirection: EvaluatorOptimizationDirection;
+    threshold?: number | null;
+    lowerBound?: number | null;
+    upperBound?: number | null;
+  };
 } => {
   if ("values" in config) {
-    // Categorical config
     return {
       categorical: {
         name: config.name,
@@ -323,13 +347,32 @@ const toAnnotationConfigInput = (
     };
   }
 
-  // Continuous config
+  if ("threshold" in config) {
+    const freeformConfig = config as FreeformEvaluatorAnnotationConfig;
+    return {
+      freeform: {
+        name: freeformConfig.name,
+        optimizationDirection: freeformConfig.optimizationDirection,
+        ...(freeformConfig.threshold != null
+          ? { threshold: freeformConfig.threshold }
+          : {}),
+        ...(freeformConfig.lowerBound != null
+          ? { lowerBound: freeformConfig.lowerBound }
+          : {}),
+        ...(freeformConfig.upperBound != null
+          ? { upperBound: freeformConfig.upperBound }
+          : {}),
+      },
+    };
+  }
+
+  const continuousConfig = config as ContinuousEvaluatorAnnotationConfig;
   return {
     continuous: {
-      name: config.name,
-      optimizationDirection: config.optimizationDirection,
-      lowerBound: config.lowerBound ?? null,
-      upperBound: config.upperBound ?? null,
+      name: continuousConfig.name,
+      optimizationDirection: continuousConfig.optimizationDirection,
+      lowerBound: continuousConfig.lowerBound ?? null,
+      upperBound: continuousConfig.upperBound ?? null,
     },
   };
 };

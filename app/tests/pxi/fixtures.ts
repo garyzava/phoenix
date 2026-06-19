@@ -1,6 +1,7 @@
 import { expect, test as base } from "@playwright/test";
 import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
 
+import { DOCS_TOOL_NAMES } from "../../src/agent/tools/docs";
 import {
   DEFAULT_ASSISTANT_MODEL,
   DEFAULT_ASSISTANT_PROJECT_NAME,
@@ -11,6 +12,10 @@ import type { PxiTurn } from "./types";
 import { expectOK, getSpanToolName, getUiMessageToolNames } from "./utils";
 
 export type { PxiTurn } from "./types";
+
+type LatestAssistantTurn = Omit<PxiTurn, "durationMs"> & {
+  parts: unknown[];
+};
 
 function getAssistantProvider() {
   return process.env.PXI_E2E_ASSISTANT_PROVIDER ?? DEFAULT_ASSISTANT_PROVIDER;
@@ -36,28 +41,29 @@ function getAssistantProjectName() {
   );
 }
 
-async function installAgentDefaults({
-  page,
-  useV2Endpoint = false,
-}: {
-  page: Page;
-  useV2Endpoint?: boolean;
-}) {
+async function installAgentDefaults({ page }: { page: Page }) {
   const assistantProvider = getAssistantProvider();
   const assistantModel = getAssistantModel();
   await page.addInitScript(
-    ({ provider, modelName, useV2 }) => {
+    ({ provider, modelName }) => {
       localStorage.clear();
       localStorage.setItem(
         "arize-phoenix-feature-flags",
         JSON.stringify({ agents: true, tracing_ux: false })
       );
+      // Write the canonical v0 partialize shape directly so the fixture does
+      // not depend on the store's migrate path. The store's version is
+      // tracked in app/src/store/agentStore.ts (`persist({ version })`); keep
+      // this fixture in sync when bumping the schema version, otherwise the
+      // migrate-forced field values silently override what the fixture
+      // intends to set.
       localStorage.setItem(
-        "arize-phoenix-agent",
+        "arize-phoenix-assistant",
         JSON.stringify({
           state: {
             isOpen: false,
-            position: "detached",
+            position: "pinned",
+            fabPlacement: "bottom-end",
             sessions: [],
             activeSessionId: null,
             sessionMap: {},
@@ -67,7 +73,6 @@ async function installAgentDefaults({
               invocationParameters: [],
               supportedInvocationParameters: [],
             },
-            userInstructions: "",
             observability: {
               storeLocalTraces: true,
               exportRemoteTraces: false,
@@ -76,17 +81,17 @@ async function installAgentDefaults({
             capabilities: {
               "bash.retainInactiveSessions": false,
               "graphql.mutations": false,
-              "chat.useV2Endpoint": useV2,
+              "session.storeSessions": false,
+              "web.access": false,
             },
           },
-          version: 5,
+          version: 0,
         })
       );
     },
     {
       provider: assistantProvider,
       modelName: assistantModel,
-      useV2: useV2Endpoint,
     }
   );
 }
@@ -94,30 +99,23 @@ async function installAgentDefaults({
 export class PxiDriver {
   private page: Page;
   private request: APIRequestContext;
-  private useV2Endpoint: boolean;
 
   constructor({
     page,
     request,
-    useV2Endpoint = false,
   }: {
     page: Page;
     request: APIRequestContext;
     testInfo: TestInfo;
-    useV2Endpoint?: boolean;
   }) {
     this.page = page;
     this.request = request;
-    this.useV2Endpoint = useV2Endpoint;
   }
 
   async open() {
-    await installAgentDefaults({
-      page: this.page,
-      useV2Endpoint: this.useV2Endpoint,
-    });
+    await installAgentDefaults({ page: this.page });
     await this.page.goto("/projects");
-    await this.page.getByRole("button", { name: "Open agent chat" }).click();
+    await this.page.getByRole("button", { name: "Open assistant" }).click();
     await expect(
       this.page.getByRole("heading", {
         name: "Meet PXI, your Phoenix assistant",
@@ -139,8 +137,16 @@ export class PxiDriver {
     const startedAt = Date.now();
     await this.page.getByLabel("Message input").fill(message);
     await this.page.getByRole("button", { name: "Send message" }).click();
+    const turn = await this.getLatestAssistantTurn();
+    return {
+      ...turn,
+      durationMs: Date.now() - startedAt,
+    };
+  }
+
+  async getLatestAssistantTurn(): Promise<LatestAssistantTurn> {
     const turnHandle = await this.page.waitForFunction(() => {
-      const stored = localStorage.getItem("arize-phoenix-agent");
+      const stored = localStorage.getItem("arize-phoenix-assistant");
       if (!stored) {
         return null;
       }
@@ -154,7 +160,9 @@ export class PxiDriver {
                 role?: string;
                 parts?: unknown[];
                 metadata?: {
-                  traceId?: unknown;
+                  trace?: {
+                    traceId?: unknown;
+                  } | null;
                 };
               }>;
             }
@@ -170,7 +178,7 @@ export class PxiDriver {
         (candidate) => candidate.role === "assistant"
       );
       const latestAssistant = assistantMessages.at(-1);
-      const traceId = latestAssistant?.metadata?.traceId;
+      const traceId = latestAssistant?.metadata?.trace?.traceId;
       if (typeof traceId !== "string") {
         return null;
       }
@@ -198,7 +206,6 @@ export class PxiDriver {
     return {
       ...turn,
       calledTools: [...new Set([...calledTools, ...uiCalledTools])],
-      durationMs: Date.now() - startedAt,
     };
   }
 
@@ -221,19 +228,12 @@ export class PxiDriver {
   }
 
   expectDocsToolCalled(turn: PxiTurn) {
-    // These names intentionally match Phoenix's docs tool prompt contract.
-    // If the docs tool names change, update this assertion with the prompt.
-    const docsToolNames = [
-      "search_phoenix",
-      "get_page_phoenix",
-      "query_docs_filesystem_phoenix",
-    ];
     const hasCalledDocsTool = turn.calledTools.some((toolName) =>
-      docsToolNames.includes(toolName)
+      (DOCS_TOOL_NAMES as readonly string[]).includes(toolName)
     );
     expect(
       hasCalledDocsTool,
-      `Expected the PXI trace to include a documentation tool call (${docsToolNames.join(
+      `Expected the PXI trace to include a documentation tool call (${DOCS_TOOL_NAMES.join(
         ", "
       )}). This assertion is intentionally coupled to Phoenix's current docs tool prompt contract; if those tool names change, update the smoke test alongside the prompt. Called tools: ${turn.calledTools.join(
         ", "
@@ -269,6 +269,43 @@ export class PxiDriver {
       return toolName ? [toolName] : [];
     });
   }
+
+  async getActiveSessionId(): Promise<string> {
+    const handle = await this.page.waitForFunction(() => {
+      const stored = localStorage.getItem("arize-phoenix-assistant");
+      if (!stored) return null;
+      const parsed = JSON.parse(stored) as {
+        state?: { activeSessionId?: string | null };
+      };
+      return parsed.state?.activeSessionId ?? null;
+    });
+    return (await handle.jsonValue()) as string;
+  }
+
+  async listRecentProjectTraces(sinceIsoTimestamp: string): Promise<
+    Array<{
+      trace_id: string;
+      spans: Array<{ span_kind: string; name: string }>;
+    }>
+  > {
+    const projectName = encodeURIComponent(getAssistantProjectName());
+    const response = await expectOK(
+      await this.request.get(`/v1/projects/${projectName}/traces`, {
+        params: {
+          start_time: sinceIsoTimestamp,
+          include_spans: "true",
+          limit: 50,
+        },
+      })
+    );
+    const traces = response.data;
+    return Array.isArray(traces)
+      ? (traces as Array<{
+          trace_id: string;
+          spans: Array<{ span_kind: string; name: string }>;
+        }>)
+      : [];
+  }
 }
 
 export const test = base.extend<{ pxi: PxiDriver }>({
@@ -278,15 +315,9 @@ export const test = base.extend<{ pxi: PxiDriver }>({
 });
 
 /**
- * Test fixture that uses the chat v2 endpoint.
- * Use this for tests that require v2-only features like playground prompt tools.
+ * Backwards-compatible alias for tests that previously opted into the v2
+ * endpoint. There is now a single chat endpoint, so this is just `test`.
  */
-export const testV2 = base.extend<{ pxi: PxiDriver }>({
-  pxi: async ({ page, request }, provide, testInfo) => {
-    await provide(
-      new PxiDriver({ page, request, testInfo, useV2Endpoint: true })
-    );
-  },
-});
+export const testV2 = test;
 
 export { expect };

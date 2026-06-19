@@ -2,17 +2,33 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   ENV_PHOENIX_API_KEY,
+  ENV_PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES,
   ENV_PHOENIX_CLIENT_HEADERS,
   ENV_PHOENIX_COLLECTOR_ENDPOINT,
+  ENV_PHOENIX_EDITOR,
+  ENV_PHOENIX_ENVIRONMENT,
   ENV_PHOENIX_GRPC_PORT,
   ENV_PHOENIX_HOST,
   ENV_PHOENIX_LOG_LEVEL,
   ENV_PHOENIX_PORT,
+  ENV_PHOENIX_PROJECT,
+  ENV_PHOENIX_TEST_COLOR,
+  ENV_PHOENIX_TEST_DRY_RUN,
+  ENV_PHOENIX_TEST_REPETITIONS,
+  ENV_PHOENIX_TEST_REPORTER,
+  ENV_PHOENIX_TEST_REPORTER_MAX_ROWS,
+  ENV_PHOENIX_TEST_REPORT_DIR,
+  ENV_PHOENIX_TEST_VERBOSE,
+  ENV_EDITOR,
+  ENV_ENVIRONMENT,
+  ENV_NODE_ENV,
   type EnvironmentConfig,
   getEnvironmentConfig,
   getHeadersFromEnvironment,
   getIntFromEnvironment,
   getStrFromEnvironment,
+  isFalsyFlag,
+  isTruthyFlag,
 } from "./env";
 import type { Headers } from "./types";
 
@@ -82,6 +98,18 @@ type _CheckConfigApiKey = AssertEquals<
 >;
 const _configApiKeyCheck: _CheckConfigApiKey = true;
 
+type _CheckConfigLogLevel = AssertEquals<
+  EnvironmentConfig["PHOENIX_LOG_LEVEL"],
+  string | undefined
+>;
+const _configLogLevelCheck: _CheckConfigLogLevel = true;
+
+type _CheckConfigProject = AssertEquals<
+  EnvironmentConfig["PHOENIX_PROJECT"],
+  string | undefined
+>;
+const _configProjectCheck: _CheckConfigProject = true;
+
 // Suppress unused variable warnings for type checks
 void _intReturnCheck;
 void _strReturnCheck;
@@ -92,6 +120,8 @@ void _configHostCheck;
 void _configHeadersCheck;
 void _configEndpointCheck;
 void _configApiKeyCheck;
+void _configLogLevelCheck;
+void _configProjectCheck;
 
 describe("env", () => {
   // Store original env values
@@ -103,6 +133,8 @@ describe("env", () => {
     ENV_PHOENIX_CLIENT_HEADERS,
     ENV_PHOENIX_COLLECTOR_ENDPOINT,
     ENV_PHOENIX_API_KEY,
+    ENV_PHOENIX_LOG_LEVEL,
+    ENV_PHOENIX_PROJECT,
   ];
 
   beforeEach(() => {
@@ -132,6 +164,53 @@ describe("env", () => {
       expect(ENV_PHOENIX_CLIENT_HEADERS).toBe("PHOENIX_CLIENT_HEADERS");
       expect(ENV_PHOENIX_COLLECTOR_ENDPOINT).toBe("PHOENIX_COLLECTOR_ENDPOINT");
       expect(ENV_PHOENIX_API_KEY).toBe("PHOENIX_API_KEY");
+      expect(ENV_PHOENIX_LOG_LEVEL).toBe("PHOENIX_LOG_LEVEL");
+      expect(ENV_PHOENIX_PROJECT).toBe("PHOENIX_PROJECT");
+      expect(ENV_PHOENIX_TEST_DRY_RUN).toBe("PHOENIX_TEST_DRY_RUN");
+      expect(ENV_PHOENIX_TEST_REPETITIONS).toBe("PHOENIX_TEST_REPETITIONS");
+      expect(ENV_PHOENIX_TEST_REPORTER).toBe("PHOENIX_TEST_REPORTER");
+      expect(ENV_PHOENIX_TEST_VERBOSE).toBe("PHOENIX_TEST_VERBOSE");
+      expect(ENV_PHOENIX_TEST_REPORTER_MAX_ROWS).toBe(
+        "PHOENIX_TEST_REPORTER_MAX_ROWS"
+      );
+      expect(ENV_PHOENIX_TEST_COLOR).toBe("PHOENIX_TEST_COLOR");
+      expect(ENV_PHOENIX_TEST_REPORT_DIR).toBe("PHOENIX_TEST_REPORT_DIR");
+      expect(ENV_PHOENIX_ENVIRONMENT).toBe("PHOENIX_ENVIRONMENT");
+      expect(ENV_PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES).toBe(
+        "PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES"
+      );
+      expect(ENV_PHOENIX_EDITOR).toBe("PHOENIX_EDITOR");
+      expect(ENV_ENVIRONMENT).toBe("ENVIRONMENT");
+      expect(ENV_NODE_ENV).toBe("NODE_ENV");
+      expect(ENV_EDITOR).toBe("EDITOR");
+    });
+  });
+
+  describe("isTruthyFlag", () => {
+    it("recognizes enabled flag values", () => {
+      for (const value of ["true", "TRUE", "1", "on", "ON", "yes", "YES"]) {
+        expect(isTruthyFlag(value)).toBe(true);
+      }
+    });
+
+    it("returns false for disabled, missing, and unknown values", () => {
+      for (const value of [undefined, "", "false", "0", "off", "no", "y"]) {
+        expect(isTruthyFlag(value)).toBe(false);
+      }
+    });
+  });
+
+  describe("isFalsyFlag", () => {
+    it("recognizes disabled flag values", () => {
+      for (const value of ["false", "FALSE", "0", "off", "OFF", "no", "NO"]) {
+        expect(isFalsyFlag(value)).toBe(true);
+      }
+    });
+
+    it("returns false for enabled, missing, and unknown values", () => {
+      for (const value of [undefined, "", "true", "1", "on", "yes", "n"]) {
+        expect(isFalsyFlag(value)).toBe(false);
+      }
     });
   });
 
@@ -291,6 +370,8 @@ describe("env", () => {
         PHOENIX_CLIENT_HEADERS: undefined,
         PHOENIX_COLLECTOR_ENDPOINT: undefined,
         PHOENIX_API_KEY: undefined,
+        PHOENIX_LOG_LEVEL: undefined,
+        PHOENIX_PROJECT: undefined,
       });
     });
 
@@ -302,6 +383,8 @@ describe("env", () => {
         '{"Authorization": "Bearer xyz"}';
       process.env[ENV_PHOENIX_COLLECTOR_ENDPOINT] = "http://collector.local";
       process.env[ENV_PHOENIX_API_KEY] = "my-api-key";
+      process.env[ENV_PHOENIX_LOG_LEVEL] = "debug";
+      process.env[ENV_PHOENIX_PROJECT] = "my-project";
 
       const config = getEnvironmentConfig();
 
@@ -312,6 +395,8 @@ describe("env", () => {
         PHOENIX_CLIENT_HEADERS: { Authorization: "Bearer xyz" },
         PHOENIX_COLLECTOR_ENDPOINT: "http://collector.local",
         PHOENIX_API_KEY: "my-api-key",
+        PHOENIX_LOG_LEVEL: "debug",
+        PHOENIX_PROJECT: "my-project",
       });
     });
 
@@ -327,6 +412,8 @@ describe("env", () => {
       expect(config.PHOENIX_CLIENT_HEADERS).toBeUndefined();
       expect(config.PHOENIX_COLLECTOR_ENDPOINT).toBeUndefined();
       expect(config.PHOENIX_API_KEY).toBe("secret");
+      expect(config.PHOENIX_LOG_LEVEL).toBeUndefined();
+      expect(config.PHOENIX_PROJECT).toBeUndefined();
     });
 
     it("should have correct property keys matching environment variable names", () => {
@@ -340,7 +427,8 @@ describe("env", () => {
       expect(keys).toContain(ENV_PHOENIX_COLLECTOR_ENDPOINT);
       expect(keys).toContain(ENV_PHOENIX_API_KEY);
       expect(keys).toContain(ENV_PHOENIX_LOG_LEVEL);
-      expect(keys).toHaveLength(7);
+      expect(keys).toContain(ENV_PHOENIX_PROJECT);
+      expect(keys).toHaveLength(8);
     });
   });
 
@@ -358,6 +446,8 @@ describe("env", () => {
       const headers: Headers | undefined = config.PHOENIX_CLIENT_HEADERS;
       const endpoint: string | undefined = config.PHOENIX_COLLECTOR_ENDPOINT;
       const apiKey: string | undefined = config.PHOENIX_API_KEY;
+      const logLevel: string | undefined = config.PHOENIX_LOG_LEVEL;
+      const project: string | undefined = config.PHOENIX_PROJECT;
 
       expect(port).toBe(6006);
       expect(grpcPort).toBeUndefined();
@@ -365,6 +455,8 @@ describe("env", () => {
       expect(headers).toEqual({ "X-Test": "value" });
       expect(endpoint).toBeUndefined();
       expect(apiKey).toBeUndefined();
+      expect(logLevel).toBeUndefined();
+      expect(project).toBeUndefined();
     });
   });
 });

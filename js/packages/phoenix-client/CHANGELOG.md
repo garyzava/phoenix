@@ -1,5 +1,38 @@
 # @arizeai/phoenix-client
 
+## 6.10.1
+
+### Patch Changes
+
+- 0347f22: Fix `evaluateExperiment` failing to match experiment runs to dataset examples when the dataset was uploaded with custom example ids. Runs now consistently identify examples by node GlobalID in `datasetExampleId` — previously runs created in-process recorded the custom example id while runs fetched from the server recorded the GlobalID — and the evaluation example lookup is keyed by the GlobalID to match. Run recording also falls back to the example `id` field on servers that predate node ids (where that field carries the GlobalID), instead of posting an empty `dataset_example_id`.
+
+## 6.10.0
+
+### Minor Changes
+
+- 6dceb10: Restructure annotation bulk-delete commands into entity-first compound nouns:
+  `px span delete-annotations` becomes `px span-annotations delete`,
+  `px trace delete-annotations` becomes `px trace-annotations delete`, and
+  `px session delete-annotations` becomes `px session-annotations delete`. Flag
+  set, authorization gate (`--all` XOR `[--start-time, --end-time)`), payload
+  shape, and exit codes are unchanged.
+
+  Add an optional `identifier` body field to `addTraceNote`, `addSpanNote`, and
+  `addSessionNote` (and the generated REST types). When non-empty, the note is
+  upserted on `(entity_id, name='note', identifier)` so repeated calls with the
+  same identifier overwrite the existing note instead of appending. When the
+  helper is given an `identifier`, it now also calls
+  `ensureServerCapability` against the new identifier body-parameter
+  requirement so the caller fails fast against older Phoenix servers (which
+  would otherwise silently drop the field and append an auto-generated note).
+
+## 6.9.3
+
+### Patch Changes
+
+- Updated dependencies [559acf8]
+  - @arizeai/phoenix-otel@1.0.2
+
 ## 6.9.2
 
 ### Patch Changes
@@ -78,6 +111,7 @@
 ### Patch Changes
 
 - b4ded15: Update package READMEs with latest capabilities
+
   - phoenix-client: Add Sessions section documenting `listSessions`, `getSession`, and `addSessionAnnotation`
   - phoenix-evals: Add full pre-built evaluators table (conciseness, correctness, document relevance, refusal, tool evaluators), fix import paths for `bindEvaluator`
   - phoenix-mcp: Expand Tool Coverage section with complete, accurate tool list
@@ -202,6 +236,7 @@
 ### Minor Changes
 
 - 01eb1fb: feat: Add spanId support for linking dataset examples to traces
+
   - Added `spanId` field to the `Example` interface for linking dataset examples back to their source spans
   - Updated `createDataset` to accept examples with `spanId` and pass them to the API
   - Updated `appendDatasetExamples` to accept examples with `spanId` and pass them to the API
@@ -289,6 +324,7 @@
 - 557865c: Add experiment resume and management features
 
   **New APIs:**
+
   - `createExperiment()` - Create an experiment without running it
   - `resumeExperiment()` - Resume incomplete experiment runs (handles failed or missing runs)
   - `resumeEvaluation()` - Add evaluations to completed experiments or retry failed evaluations
@@ -340,11 +376,13 @@
   This release introduces support for dataset splits, enabling you to segment and query specific portions of your dataset examples. The `DatasetSelector` interface has been enhanced to support filtering by splits, allowing for more granular dataset management and experimentation.
 
   ## New Features
+
   - **Dataset Splits Support**: Query dataset examples by split using the enhanced `DatasetSelector` interface
   - **Split-based Experimentation**: Run experiments on specific dataset splits for targeted evaluation
   - **Enhanced Dataset Types**: Updated type definitions to support split-based dataset operations
 
   ## Breaking Changes
+
   - **`runExperiment` API Changes**:
     - The `datasetVersionId` parameter has been removed from `runExperiment`
     - Version selection is now handled through the `DatasetSelector` interface
@@ -554,6 +592,7 @@
   Phoenix can now manage Prompts, and the `@arizeai/phoenix-client` package has been updated to support this.
 
   In this initial release, we support the following:
+
   - Fully typed Prompt REST endpoints
   - Prompt Pulling
   - Converting a Prompt to invocation parameters for the following LLM SDKs:

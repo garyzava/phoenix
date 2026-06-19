@@ -73,6 +73,7 @@
   "dependencies": {
     "@arizeai/openinference-semantic-conventions": "^2.1.7",
     "@arizeai/phoenix-client": "workspace:*",
+    "@arizeai/phoenix-config": "workspace:*",
     "@arizeai/phoenix-otel": "workspace:*",
     "@opentelemetry/api": "^1.9.0"
   },

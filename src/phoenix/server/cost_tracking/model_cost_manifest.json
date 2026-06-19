@@ -153,6 +153,33 @@
       ]
     },
     {
+      "name": "claude-fable-5",
+      "name_pattern": "claude-fable-5",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 0.00001,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 0.00005,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 1e-6,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        },
+        {
+          "base_rate": 0.0000125,
+          "is_prompt": true,
+          "token_type": "cache_write"
+        }
+      ]
+    },
+    {
       "name": "claude-haiku-4-5",
       "name_pattern": "claude-haiku-4-5",
       "source": "litellm",
@@ -425,6 +452,33 @@
     {
       "name": "claude-opus-4-7-20260416",
       "name_pattern": "claude-opus-4-7-20260416",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 5e-6,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 0.000025,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 5e-7,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        },
+        {
+          "base_rate": 6.25e-6,
+          "is_prompt": true,
+          "token_type": "cache_write"
+        }
+      ]
+    },
+    {
+      "name": "claude-opus-4-8",
+      "name_pattern": "claude-opus-4-8",
       "source": "litellm",
       "token_prices": [
         {
@@ -1087,6 +1141,33 @@
       ]
     },
     {
+      "name": "gemini-3.1-flash-lite",
+      "name_pattern": "gemini-3\\.1-flash-lite",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 2.5e-7,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 1.5e-6,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 2.5e-8,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        },
+        {
+          "base_rate": 5e-7,
+          "is_prompt": true,
+          "token_type": "audio"
+        }
+      ]
+    },
+    {
       "name": "gemini-3.1-flash-lite-preview",
       "name_pattern": "gemini-3\\.1-flash-lite-preview",
       "source": "litellm",
@@ -1181,6 +1262,33 @@
           "base_rate": 2e-7,
           "is_prompt": true,
           "token_type": "cache_read"
+        }
+      ]
+    },
+    {
+      "name": "gemini-3.5-flash",
+      "name_pattern": "gemini-3\\.5-flash",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 1.5e-6,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 9e-6,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 1.5e-7,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        },
+        {
+          "base_rate": 1e-6,
+          "is_prompt": true,
+          "token_type": "audio"
         }
       ]
     },
@@ -2075,7 +2183,7 @@
           "token_type": "output"
         },
         {
-          "base_rate": 3e-6,
+          "base_rate": 1.25e-6,
           "is_prompt": true,
           "token_type": "audio"
         }
@@ -2097,7 +2205,7 @@
           "token_type": "output"
         },
         {
-          "base_rate": 3e-6,
+          "base_rate": 1.25e-6,
           "is_prompt": true,
           "token_type": "audio"
         }
@@ -2119,7 +2227,7 @@
           "token_type": "output"
         },
         {
-          "base_rate": 3e-6,
+          "base_rate": 1.25e-6,
           "is_prompt": true,
           "token_type": "audio"
         }
@@ -2347,7 +2455,7 @@
           "token_type": "output"
         },
         {
-          "base_rate": 6e-6,
+          "base_rate": 2.5e-6,
           "is_prompt": true,
           "token_type": "audio"
         }
@@ -2369,7 +2477,7 @@
           "token_type": "output"
         },
         {
-          "base_rate": 6e-6,
+          "base_rate": 2.5e-6,
           "is_prompt": true,
           "token_type": "audio"
         }
@@ -3498,6 +3606,38 @@
     {
       "name": "gpt-realtime-1.5",
       "name_pattern": "gpt-realtime-1\\.5",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 4e-6,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 0.000016,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 4e-7,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        },
+        {
+          "base_rate": 0.000032,
+          "is_prompt": true,
+          "token_type": "audio"
+        },
+        {
+          "base_rate": 0.000064,
+          "is_prompt": false,
+          "token_type": "audio"
+        }
+      ]
+    },
+    {
+      "name": "gpt-realtime-2",
+      "name_pattern": "gpt-realtime-2",
       "source": "litellm",
       "token_prices": [
         {
