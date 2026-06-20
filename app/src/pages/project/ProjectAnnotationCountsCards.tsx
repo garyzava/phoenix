@@ -418,7 +418,7 @@ const DeleteAnnotationsButton = (props: DeleteAnnotationsButtonProps) => {
         size="S"
         variant="quiet"
         aria-label={`Delete all "${props.annotationName}" annotations`}
-        leadingVisual={<Icon svg={<Icons.TrashOutline />} />}
+        leadingVisual={<Icon svg={<Icons.Trash />} />}
       />
       <ModalOverlay>
         <Modal size="S">
